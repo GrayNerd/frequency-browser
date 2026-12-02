@@ -1,16 +1,126 @@
-# README
+# Frequency Browser
 
-## About
+A desktop app for browsing shortwave broadcast schedules and tuning a
+[hamlib](https://hamlib.github.io/)-controlled radio.
 
-This is the official Wails Svelte template.
+It downloads the current schedules from **EiBi**, **HFCC**, and **AOKI**, shows
+them in a sortable/filterable grid, and can tune the connected radio to the
+selected frequency through `rigctld`.
 
-## Live Development
+## Features
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+- Import shortwave schedules from EiBi, HFCC, and AOKI, with last-import dates.
+- Filter the schedule grid by frequency (exact, nearby, manual entry, or all)
+  and by UTC time (`now`, upcoming, or all).
+- Restrict the grid to frequencies the connected radio can actually receive.
+- Tune the radio from the grid, and read the current frequency/mode back from it.
+- Start, stop, and manage the `rigctld` daemon from the app, including rig model,
+  serial port, baud rate, handshake, DTR/RTS, and polling interval settings.
+- Persist user settings, themes, window geometry, column widths/order, and filters.
+- Light and dark themes.
+- Run without a radio: imports and browsing work with no rigctld or hamlib present.
+
+## Tech stack
+
+- [Go](https://go.dev/) 1.25+ backend
+- [Wails v3](https://v3.wails.io/) (`v3.0.0-beta.20`) desktop shell
+- [Svelte](https://svelte.dev/) 4 + [Vite](https://vitejs.dev/) 5 frontend
+- [Tabulator](https://tabulator.info/) grid
+- [Hamlib](https://hamlib.github.io/) `rigctl`/`rigctld` for radio control
+
+## Requirements
+
+- Go 1.25 or newer
+- Node.js 18+ and npm
+- The Wails v3 CLI (`wails3`; see the
+  [Wails v3 installation guide](https://v3.wails.io/getting-started/installation/))
+- [Task](https://taskfile.dev/) (`go-task`)
+- A C compiler/CGO toolchain
+- Linux: GTK4 and WebKitGTK 6.0 development/runtime libraries. X11 gives
+  flash-free saved-window placement; Wayland falls back to a visible move.
+- Optional: Hamlib (`rigctl` and `rigctld` on `PATH`) for radio control.
+
+## Development
+
+```sh
+# Install frontend dependencies once
+cd frontend && npm install && cd ..
+
+# Run the app with live reload (Vite + Go)
+task dev
+```
+
+`task dev` runs `wails3 dev -config ./build/config.yml`, which rebuilds the Go
+backend, starts the Vite dev server, and reloads the frontend.
+
+Build the frontend on its own:
+
+```sh
+cd frontend
+npm run build
+```
 
 ## Building
 
-To build a redistributable, production mode package, use `wails build`.
+```sh
+task build
+```
+
+The binary is written to `build/bin/frequency-browser` (the app expects its
+data files next to the executable in that layout). Platform packaging tasks are
+also available:
+
+```sh
+task package     # production package for the host OS
+task run         # run the built app
+```
+
+Platform tasks live under `build/` (`linux`, `windows`), and server-mode/Docker
+tasks are exposed in `Taskfile.yml`.
+
+## Testing
+
+```sh
+go test ./...
+go test -short ./...   # skip live network/daemon tests
+```
+
+Some tests download schedules from the live EiBi/HFCC/AOKI sites, and some
+exercise a real `rigctld`; they skip themselves when the network or hamlib is
+unavailable, or when `-short` is used.
+
+## Data and configuration
+
+Downloaded schedules and user settings are stored in the platform's per-user
+data directory, resolved with
+[go-app-paths](https://github.com/muesli/go-app-paths) (for example
+`~/.local/share/frequency-browser` on Linux):
+
+| File | Purpose |
+| --- | --- |
+| `settings.config` | Theme, radio/serial settings, filters, window geometry, column layout |
+| `eibi-list.json`, `hfcc-list.json`, `aoki-list.json` | Imported schedule rows |
+| `import-dates.json` | Last successful import date per source |
+| `eibi-reftables.json`, `hfcc-reftables.json` | Reference codes cached from imports |
+
+Reference data (countries, languages, HFCC sites/stations) is embedded in the
+binary and merged with values learned during imports. Deleting the files above
+resets the app to defaults on the next launch.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `main.go` | Wails app setup, main/settings/import windows, menu |
+| `settings.go` | Persisted settings model, defaults, load/save |
+| `shutdown.go` | Orderly shutdown and unsaved-settings prompt |
+| `hamlib.go`, `rigdaemon.go`, `rigmodels.go`, `rigrange.go` | rigctld connection, daemon management, rig discovery, tuning range |
+| `importaoki.go`, `importeibi.go`, `importhfcc.go` | Schedule download and parsing |
+| `aoki-fetch.go`, `importdates.go` | Source fetching and import-date tracking |
+| `*-reftables.go`, `*-sitemap.go`, `countrymap.go`, `languagemap.go`, `targetmap.go` | Reference-table mapping and caching |
+| `window_place_linux.go`, `window_place_other.go` | Saved-window placement |
+| `frontend/` | Svelte/Vite UI, styles, and settings/import pages |
+| `build/` | Wails build configuration and platform packaging assets |
+
+Frontend bindings are generated by Wails under `frontend/bindings/`; Go methods
+on `App` become the JavaScript API the UI calls.
