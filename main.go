@@ -61,7 +61,7 @@ func openImportWindow() {
 	importWindow.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		importWindow = nil
 	})
-	importWindow.SetTransientFor(mainWindow)
+	setTransientFor(importWindow, mainWindow)
 	importWindow.Show()
 }
 
@@ -110,7 +110,7 @@ func openSettings() {
 	// window manager keeps it on the same monitor (and centers it on the
 	// parent) instead of repositioning it arbitrarily.
 	if mainWindow != nil {
-		settingsWindow.SetTransientFor(mainWindow)
+		setTransientFor(settingsWindow, mainWindow)
 	}
 	settingsWindow.Show()
 }

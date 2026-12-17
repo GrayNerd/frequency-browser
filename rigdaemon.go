@@ -430,15 +430,6 @@ func waitClosed(ch <-chan struct{}, timeout time.Duration) bool {
 	}
 }
 
-// processAlive reports whether pid still exists (signal 0 probes, it does not
-// deliver anything).
-func processAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	return syscall.Kill(pid, 0) == nil
-}
-
 // restartDaemon applies new Radio settings. The daemon this app owns is
 // restarted; one that belongs to somebody else is left alone, with a note for
 // the dialog, because killing it could disrupt another program using the rig.
