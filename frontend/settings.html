@@ -4,10 +4,20 @@
     <meta charset="UTF-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Settings</title>
+    <script>
+      (function () {
+        var theme = "blue";
+        try { theme = localStorage.getItem("frequency-browser-theme") || "blue"; } catch (e) {}
+        var root = document.documentElement;
+        root.classList.toggle("theme-light", theme === "light");
+        root.classList.toggle("theme-dark", theme === "dark");
+        root.style.colorScheme = theme === "light" ? "light" : "dark";
+      })();
+    </script>
     <link href="/src/settings.css" rel="stylesheet"/>
 </head>
 <body>
-<main class="settings">
+<main class="settings form-container">
     <div class="tabs" role="tablist">
         <button class="tab active" data-tab="general" type="button">General</button>
         <button class="tab" data-tab="appearance" type="button">Appearance</button>
@@ -17,11 +27,11 @@
     <section class="panel active" data-panel="general">
         <div class="save-controls">
             <input id="save-window-pos" type="checkbox"/>
-            <span class="label-text">Save Window Size/Position on Exit</span>
+            <label class="label-text" for="save-window-pos">Save Window Size/Position on Exit</label>
             <button id="save-now" type="button">Save Now</button>
             <div class="restrict-row">
                 <input id="restrict-frequency" type="checkbox"/>
-                <span>Restrict Frequency to Radio Capabilities</span>
+                <label for="restrict-frequency">Restrict Frequency to Radio Capabilities</label>
             </div>
         </div>
     </section>
@@ -31,12 +41,16 @@
             <legend>Theme</legend>
             <div class="radio-row">
                 <label>
-                    <input checked name="theme" type="radio" value="light"/>
-                    <span>Light Mode</span>
+                    <input checked name="theme" type="radio" value="blue"/>
+                    <span>Blue Mode</span>
                 </label>
                 <label>
                     <input name="theme" type="radio" value="dark"/>
                     <span>Dark Mode</span>
+                </label>
+                <label>
+                    <input name="theme" type="radio" value="light"/>
+                    <span>Light Mode</span>
                 </label>
             </div>
         </fieldset>

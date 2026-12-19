@@ -1,6 +1,6 @@
 /* Settings window: tab strip over three panels, shared Cancel/Save footer.
- * Uses the shared palette from theme.css; the light theme is applied by
- * toggling html.theme-light on this document. */
+ * Uses the shared palette and controls from theme.css; the theme is applied
+ * by toggling html.theme-dark / html.theme-light on this document. */
 
 @import "./theme.css";
 
@@ -19,7 +19,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Nunito", "Segoe UI", sans-serif;
+  font-family: inherit;
   font-size: 14px;
 }
 
@@ -34,27 +34,28 @@ body {
 .tabs {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-strong);
   margin-bottom: 12px;
 }
 
 .tab {
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--fg-dim);
+  border-radius: 4px 4px 0 0;
+  color: var(--fg);
   cursor: pointer;
-  font: inherit;
-  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 11pt;
+  font-weight: bold;
+  margin-bottom: -1px;
+  padding: 5px 13px;
+  transition: all 0.3s;
 }
 
-.tab:hover {
-  color: var(--fg);
+.tab:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .tab.active {
-  border-bottom-color: var(--accent);
-  color: var(--fg);
+  border-color: var(--accent);
 }
 
 /* Only the active panel is visible. Vertical scrolling is a last resort; the
@@ -66,7 +67,7 @@ body {
   display: none;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -80,7 +81,7 @@ body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -127,22 +128,16 @@ body {
 
 .field label,
 .field .field-label {
-  color: var(--fg-dim);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 400;
 }
 
 .field input[type="text"],
 .field select {
-  background: var(--bg-input);
+  height: 1.4rem;
   min-width: 0;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  font: inherit;
-  padding: 6px 8px;
 }
 
 .field select {
@@ -160,31 +155,25 @@ body {
   opacity: 0.7;
 }
 
-.field input[type="text"]:focus,
-.field select:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
 /* Selects inherit the color-scheme from :root, so the native popup list
  * follows the dark/light palette set in theme.css. */
 .field select option,
 .field select optgroup {
-  background: var(--bg-input);
+  background: var(--bg-header);
   color: var(--fg);
 }
 
 /* Grouping box for related settings: a fieldset with a legend above, matching
  * the renamer's setup window. Nested fieldsets show containment. */
 .settings-group {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
   margin: 0;
-  padding: 8px 12px 10px;
+  padding: 6px 12px 8px;
 }
 
 .settings-group legend {
@@ -193,9 +182,9 @@ body {
    * border (the legend's width is gapped out of the border by spec). */
   padding: 0 4px;
   font-weight: bold;
-  color: var(--fg);
-  font-size: 13px;
-  background:transparent;
+  color: var(--accent);
+  font-size: 10pt;
+  background: transparent;
   display: inline-block;
   width: auto;
   align-self: flex-start;
@@ -207,9 +196,20 @@ body {
   padding: 6px 10px 8px;
 }
 
+/* Serial Port Parameters ends at Force Control Lines; drop the trailing
+ * margin and parent bottom padding so no empty strip is left below it. */
+#serial-params-box {
+  padding-bottom: 0;
+}
+
+#serial-params-box > .settings-group:last-child {
+  margin-bottom: 0;
+}
+
 .hint {
-  color: var(--fg-dim);
-  font-size: 12px;
+  font-size: 9pt;
+  font-weight: 400;
+  opacity: 0.75;
 }
 
 .radio-row {
@@ -221,12 +221,14 @@ body {
 .radio-row label,
 .check-row {
   align-items: center;
+  color: var(--accent);
   display: flex;
+  font-size: 0.8rem;
+  font-weight: 400;
   gap: 6px;
 }
 
 .check-row {
-  color: var(--fg-dim);
   cursor: pointer;
 }
 
@@ -235,9 +237,9 @@ body {
  * on the row above. */
 .save-controls {
   display: grid;
-  grid-template-columns: 18px auto;
+  grid-template-columns: 15px auto;
   column-gap: 6px;
-  gap: 8px;
+  row-gap: 8px;
 }
 .save-controls input[type="checkbox"] {
   grid-column: 1;
@@ -247,6 +249,9 @@ body {
 .save-controls .label-text {
   grid-column: 2;
   grid-row: 1;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 400;
 }
 .save-controls #save-now {
   grid-column: 2;
@@ -259,22 +264,26 @@ body {
   display: flex;
   gap: 6px;
   align-items: center;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 400;
 }
 
 /* Save Now: standalone button on its own row in the General tab. */
-#save-now {
-  align-self: flex-start;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
+#save-now,
+.buttons button {
+  border-radius: 4px;
   cursor: pointer;
-  font: inherit;
-  padding: 8px 20px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 5px 13px;
+  transition: all 0.3s;
 }
 
-#save-now:hover {
-  border-color: var(--fg-dim);
+#save-now:hover:not(:disabled),
+.buttons button:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 /* Status/error line: fills the space between the panels and the buttons so
@@ -282,9 +291,10 @@ body {
 .message {
   color: var(--danger);
   flex: 0 0 auto;
+  font-weight: bold;
+  line-height: 1.2em;
   margin: 8px 0 0;
   min-height: 1.2em;
-  line-height: 1.2em;
 }
 
 .message.ok {
@@ -295,28 +305,4 @@ body {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-}
-
-.buttons button {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--fg);
-  cursor: pointer;
-  font: inherit;
-  padding: 8px 20px;
-}
-
-.buttons button:hover {
-  border-color: var(--fg-dim);
-}
-
-.buttons #save {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.buttons #save:hover {
-  filter: brightness(1.1);
 }

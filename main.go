@@ -45,18 +45,25 @@ func openImportWindow() {
 	}
 	importWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Import",
-		Width:  480,
-		Height: 220,
+		Width:  330,
+		Height: 184,
 		URL:    "/import.html",
 		// Themed so the native background matches the webview palette.
 		BackgroundColour: themeBackground(appService.currentSettings().Theme),
 		Hidden:           true,
-		// Fixed size: not resizable, sized so the OK button fits.
+		// Fixed size: not resizable. The width is just enough for the widest
+		// import row (button + gap + longest date); the height fits the rows,
+		// OK button and padding with no empty strip below the button.
 		DisableResize: true,
-		MinWidth:      480,
-		MinHeight:     220,
-		MaxWidth:      480,
-		MaxHeight:     220,
+		MinWidth:      330,
+		MinHeight:     184,
+		MaxWidth:      330,
+		MaxHeight:     184,
+		// The Import window is a dialog: it gets no menu of its own (an
+		// empty one, so it does not fall back to the application menu).
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
 	})
 	importWindow.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		importWindow = nil
@@ -84,7 +91,7 @@ func openSettings() {
 	settingsWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Settings",
 		Width:  520,
-		Height: 760,
+		Height: 678,
 		URL:    "/settings.html",
 		// Themed so the native background matches the webview palette.
 		BackgroundColour: themeBackground(appService.currentSettings().Theme),
@@ -93,9 +100,9 @@ func openSettings() {
 		// neither resizing nor a different size can clip or force scrolling.
 		DisableResize: true,
 		MinWidth:      520,
-		MinHeight:     760,
+		MinHeight:     678,
 		MaxWidth:      520,
-		MaxHeight:     760,
+		MaxHeight:     678,
 		// The Settings window is a dialog: it gets no menu of its own (an
 		// empty one, so it does not fall back to the application menu).
 		Linux: application.LinuxWindow{
@@ -200,12 +207,16 @@ func main() {
 	// action group; OnClick callbacks fire on activation. It offers the two
 	// actions the user wants, and nothing else.
 	appMenu := application.NewMenu()
-	appMenu.Add("Import").OnClick(func(*application.Context) {
-		openImportWindow()
-	})
-	appMenu.Add("Settings").OnClick(func(*application.Context) {
-		openSettings()
-	})
+	appMenu.Add("Import").
+		SetAccelerator("CmdOrCtrl+i").
+		OnClick(func(*application.Context) {
+			openImportWindow()
+		})
+	appMenu.Add("Settings").
+		SetAccelerator("CmdOrCtrl+,").
+		OnClick(func(*application.Context) {
+			openSettings()
+		})
 	app.Menu.Set(appMenu)
 
 	// The Settings window reports its unsaved state whenever the address field
@@ -283,6 +294,9 @@ func createMainWindow(app *application.App) {
 	// Settings window gets a say. The hook can cancel the close, so the
 	// orderly shutdown happens in requestShutdown instead.
 	mainWindow.RegisterHook(events.Common.WindowClosing, onMainWindowClosing)
+	mainWindow.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		movePrimaryMenuToStart(mainWindow)
+	})
 
 	// Build the platform implementation while the window is still hidden.
 	mainWindow.Run()

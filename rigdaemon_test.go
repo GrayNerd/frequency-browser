@@ -102,6 +102,30 @@ func TestDaemonArgs(t *testing.T) {
 	}
 }
 
+// TestDaemonArgsSerialBackendRequiresSerialPort keeps a serial rig such as the
+// PT-8000A from launching rigctld without -r: hamlib then starts with its
+// default device and every command hangs until timeout.
+func TestDaemonArgsSerialBackendRequiresSerialPort(t *testing.T) {
+	if _, err := rigctldPath(); err != nil {
+		t.Skipf("rigctld unavailable: %v", err)
+	}
+	if portType, known := rigPortType(2046); !known || portType == "" ||
+		portType == "None" || portType == "Network link" {
+		t.Skipf("model 2046 is not reported as a serial backend (got %q, known=%v)", portType, known)
+	}
+
+	_, err := daemonArgs(Settings{
+		RadioAddress: defaultRadioAddress,
+		RigModel:     2046,
+	})
+	if err == nil {
+		t.Fatal("daemonArgs accepted a serial rig with no serial port")
+	}
+	if !strings.Contains(err.Error(), "serial port") {
+		t.Errorf("error should explain that a serial port is needed, got: %v", err)
+	}
+}
+
 func TestControlLineValue(t *testing.T) {
 	cases := map[string]string{"High": "ON", "Low": "OFF", "": "", "bogus": ""}
 	for in, want := range cases {

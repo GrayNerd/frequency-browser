@@ -217,6 +217,10 @@ func (a *App) pollRadioFrequency() {
 	var lastFrequency float64 = -1
 	var errorCount int = 0
 	const maxErrorCount = 3
+	// Only report a change of connection state, not every poll interval:
+	// logging/emitting each failure made a dead daemon flood the log and UI.
+	connectedReported := false
+	disconnectedReported := false
 
 	for {
 		interval := a.pollInterval()
@@ -243,7 +247,9 @@ func (a *App) pollRadioFrequency() {
 		frequency, err := a.getFrequency()
 		if err != nil {
 			errorCount++
-			if errorCount >= maxErrorCount {
+			if errorCount >= maxErrorCount && !disconnectedReported {
+				disconnectedReported = true
+				connectedReported = false
 				a.isConnected = false
 				application.Get().Event.Emit("connectionStatus", false)
 				log.Printf("Connection lost: %v", err)
@@ -251,10 +257,14 @@ func (a *App) pollRadioFrequency() {
 			continue
 		}
 
-		// Reset error count on successful communication
+		// Reset error count on successful communication.
 		errorCount = 0
+		disconnectedReported = false
 		a.isConnected = true
-		application.Get().Event.Emit("connectionStatus", true)
+		if !connectedReported {
+			connectedReported = true
+			application.Get().Event.Emit("connectionStatus", true)
+		}
 
 		// Emit modeUpdate if mode changed
 		mode, err := a.getMode()

@@ -45,10 +45,21 @@ let rigPortTypes = new Map();
 // keeps working when the machine's address changes.
 const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
 
-// Applies the theme to this window's document. The light palette is the
-// html.theme-light override in theme.css; everything else stays dark.
+// Applies the theme to this window's document. Blue Mode is the absence of
+// both palette classes; dark and light toggle theirs. The pre-paint hint in
+// localStorage keeps the next window from flashing the wrong palette.
 function applyTheme(theme) {
-  document.documentElement.classList.toggle("theme-light", theme !== "dark");
+  const root = document.documentElement;
+  const light = theme === "light";
+  const dark = theme === "dark";
+  root.classList.toggle("theme-light", light);
+  root.classList.toggle("theme-dark", dark);
+  root.style.colorScheme = light ? "light" : "dark";
+  try {
+    localStorage.setItem("frequency-browser-theme", light ? "light" : dark ? "dark" : "blue");
+  } catch (e) {
+    // localStorage is only a best-effort pre-paint hint.
+  }
 }
 
 function show(text, isError) {
@@ -66,6 +77,13 @@ function upsertOption(select, value, label) {
   }
   option.textContent = label;
   return option;
+}
+
+// WebKitGTK draws native <select> popup rows with GTK labels that parse
+// markup; a raw "&" (Hamlib has "Rohde&Schwarz") logs a GTK markup warning.
+// Show a plain-text equivalent in dropdown labels.
+function selectLabel(text) {
+  return String(text ?? "").replace(/\s*&\s*/g, " and ");
 }
 
 // Fills the Rig dropdown from Hamlib's own model list, grouped by
@@ -91,14 +109,14 @@ async function loadRigModels(current) {
 
   const groups = new Map();
   for (const model of models) {
-    const mfg = model.mfg || "Other";
+    const mfg = selectLabel(model.mfg || "Other");
     if (!groups.has(mfg)) {
       const group = document.createElement("optgroup");
       group.label = mfg;
       rigSelect.appendChild(group);
       groups.set(mfg, group);
     }
-    groups.get(mfg).appendChild(new Option(model.model, String(model.id)));
+    groups.get(mfg).appendChild(new Option(selectLabel(model.model), String(model.id)));
   }
 
   // Keep the saved rig selectable even when this hamlib build no longer
@@ -127,10 +145,12 @@ async function loadSerialPorts(current) {
   serialPortSelect.innerHTML = "";
   serialPortSelect.appendChild(new Option("None (network or virtual rig)", ""));
   for (const port of ports) {
-    serialPortSelect.appendChild(new Option(port.label || port.path, port.path));
+    serialPortSelect.appendChild(new Option(selectLabel(port.label || port.path), port.path));
   }
   if (current && !serialPortSelect.querySelector(`option[value="${CSS.escape(current)}"]`)) {
-    serialPortSelect.appendChild(new Option(`${current} (not connected)`, current));
+    serialPortSelect.appendChild(
+      new Option(selectLabel(`${current} (not connected)`), current),
+    );
   }
   serialPortSelect.value = current || "";
 }
@@ -169,6 +189,16 @@ function hasNoPort(rigModel) {
   return rigPortTypes.get(Number(rigModel)) === "None";
 }
 
+// WebKitGTK gives a flex fieldset containing nested fieldsets an inflated
+// initial height, leaving an empty strip under the last group. Toggling
+// min-height after the box is laid out forces WebKit to recompute the height.
+function refreshSerialParamsLayout() {
+  if (serialParamsBox.hidden) return;
+  serialParamsBox.style.minHeight = "auto";
+  void serialParamsBox.offsetHeight;
+  serialParamsBox.style.minHeight = "0";
+}
+
 function refreshCatControl() {
   const network = isNetworkBackend(rigSelect.value);
   const noPort = hasNoPort(rigSelect.value);
@@ -177,6 +207,7 @@ function refreshCatControl() {
   serialPortRow.hidden = network || noPort;
   networkAddressRow.hidden = !network;
   serialParamsBox.hidden = network || noPort;
+  refreshSerialParamsLayout();
 
   if (network) {
     serialPortSelect.value = "";
@@ -198,7 +229,7 @@ function collect() {
   const themeInput = document.querySelector('input[name="theme"]:checked');
   return {
     ...clean,
-    theme: themeInput ? themeInput.value : "light",
+    theme: themeInput ? themeInput.value : "blue",
     saveWindowPos: saveWindowPosInput.checked,
     restrictFrequency: restrictFrequencyInput.checked,
     rigModel: Number(rigSelect.value) || 0,
@@ -287,7 +318,7 @@ async function loadCurrent() {
   try {
     const settings = await GetSettings();
     clean = settings ?? {
-      theme: "light",
+      theme: "blue",
       saveWindowPos: false,
       restrictFrequency: false,
       rigModel: 0,
@@ -344,6 +375,7 @@ function selectTab(name) {
   document.querySelectorAll(".panel").forEach((panel) => {
     panel.classList.toggle("active", panel.dataset.panel === name);
   });
+  if (name === "radio") refreshSerialParamsLayout();
 }
 
 document.querySelectorAll(".tab").forEach((tab) => {

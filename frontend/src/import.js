@@ -16,7 +16,17 @@ import { Events, Window } from "@wailsio/runtime";
 
 // Follow the persisted theme, and live-update if it changes while open.
 function applyImportTheme(theme) {
-  document.documentElement.classList.toggle("theme-light", theme !== "dark");
+  const root = document.documentElement;
+  const light = theme === "light";
+  const dark = theme === "dark";
+  root.classList.toggle("theme-light", light);
+  root.classList.toggle("theme-dark", dark);
+  root.style.colorScheme = light ? "light" : "dark";
+  try {
+    localStorage.setItem("frequency-browser-theme", light ? "light" : dark ? "dark" : "blue");
+  } catch (e) {
+    // localStorage is only a best-effort pre-paint hint.
+  }
 }
 
 (async () => {

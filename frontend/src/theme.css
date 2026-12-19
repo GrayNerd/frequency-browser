@@ -1,50 +1,175 @@
-/* Shared palette for every window. The dark values are the default (the
- * root variables); html.theme-light overrides them when the user picks the
- * light theme. The semantic colours are used by the main window's message
- * boxes and the Tabulator row states. */
+/* Shared palette and design tokens for every window.
+ *
+ * Blue Mode is the default (plain :root). html.theme-dark swaps in the grey,
+ * monochrome-accent palette and html.theme-light swaps in the light palette.
+ * Keeping every colour as a custom property means the same layout can be
+ * repainted just by toggling the class on <html>. */
 
 :root {
   color-scheme: dark;
-  --bg: #1b2636;
-  --bg-input: #243447;
-  --fg: #e6e9ef;
-  --fg-dim: #9aa7b8;
-  --accent: #4a90d9;
-  --danger: #e06c75;
-  --border: #35455c;
+  --bg: #1a1a2e;             /* window background */
+  --bg-alt: #16213e;         /* form/list panels, table rows */
+  --bg-panel: #1f2d4a;       /* buttons, dialogs, row hover */
+  --bg-header: #0f3460;      /* inputs, table headers */
+  --bg-hover: #1a2540;       /* button hover, alternating rows */
 
-  --debug-fg: #c9a7e8;
-  --debug-bg: #2b2138;
-  --debug-accent: #9b59b6;
-  --error-bg: #3a2228;
-  --success-fg: #7ee0a0;
-  --success-bg: #1e3629;
-  --success-accent: #27ae60;
-  --row-hover: #2c3e55;
-  --row-selected: #35506f;
-  --row-pinned-bg: #3a4d24;
-  --row-pinned-accent: #e0a03a;
+  --fg: #eee;                /* primary text */
+  --fg-dim: #a0a0a0;         /* secondary text */
+  --fg-muted: #ccc;          /* dialog body, hints */
+
+  --accent: #00d9ff;         /* borders, labels, focus, headers */
+  --accent-strong: #00b8d4;
+  --border: #0f3460;         /* input + table grid lines */
+  --border-strong: #4a90e2;  /* buttons, dialog borders, separators */
+
+  --danger: #f44336;
+  --danger-dark: #da190b;
+  --success: #4caf50;
+  --success-dark: #45a049;
+  --success-fg: #a5d6a7;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a0a0a0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+html.theme-dark {
+  color-scheme: dark;
+  --bg: #1e1e1e;
+  --bg-alt: #262626;
+  --bg-panel: #303030;
+  --bg-header: #3a3a3a;
+  --bg-hover: #383838;
+
+  --fg: #e8e8e8;
+  --fg-dim: #a8a8a8;
+  --fg-muted: #c8c8c8;
+
+  --accent: #e8e8e8;
+  --accent-strong: #c4c4c4;
+  --border: #4a4a4a;
+  --border-strong: #6f6f6f;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a8a8a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 html.theme-light {
   color-scheme: light;
-  --bg: #f5f6f8;
-  --bg-input: #ffffff;
+  --bg: #f4f6f9;
+  --bg-alt: #ffffff;
+  --bg-panel: #e9eef5;
+  --bg-header: #dbe6f2;
+  --bg-hover: #eef3f9;
+
   --fg: #1e2430;
   --fg-dim: #5f6b7a;
-  --accent: #2f6fb5;
-  --danger: #c0392b;
-  --border: #d0d7e0;
+  --fg-muted: #4a5563;
 
-  --debug-fg: #6b3fa0;
-  --debug-bg: #f4eefb;
-  --debug-accent: #8e44ad;
-  --error-bg: #fbeaea;
-  --success-fg: #1e7a46;
-  --success-bg: #e9f7ef;
-  --success-accent: #27ae60;
-  --row-hover: #dce8f5;
-  --row-selected: #c7dcf1;
-  --row-pinned-bg: #f0f4e4;
-  --row-pinned-accent: #b7791f;
+  --accent: #1a73b8;
+  --accent-strong: #155a91;
+  --border: #c6d2df;
+  --border-strong: #2f6fb5;
+
+  --danger: #c0392b;
+  --danger-dark: #a93226;
+  --success: #2e7d32;
+  --success-dark: #256428;
+  --success-fg: #1b5e20;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235f6b7a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Controls: shared metrics and states for every window. */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+input:not([type]),
+select,
+textarea {
+  box-sizing: border-box;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 11pt;
+  font-weight: 400;
+  color: var(--fg);
+  background: var(--bg-header);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: all 0.3s;
+}
+
+select {
+  height: 1.4rem;
+  padding: 0 28px 0 7px;
+  line-height: 1.2;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+select option,
+select optgroup {
+  background: var(--bg-header);
+  color: var(--fg);
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="search"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input:not([type]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
+}
+
+input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+/* Button colours are defined only here; components add layout. */
+button {
+  background: var(--bg-panel);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+}
+
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Light Mode keeps the structure but forces readable form text. */
+html.theme-light .form-container,
+html.theme-light .form-container label,
+html.theme-light .form-container span,
+html.theme-light .form-container input,
+html.theme-light .form-container select,
+html.theme-light .form-container textarea {
+  color: #000 !important;
+}
+
+/* Labels stay accented after the black-text override. */
+html.theme-light .form-container label,
+html.theme-light .form-container label span {
+  color: var(--accent) !important;
 }

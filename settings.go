@@ -17,10 +17,12 @@ import (
 // as resolved by go-app-paths.
 const settingsFileName = "settings.config"
 
-// Theme values accepted by Settings.Theme.
+// Theme values accepted by Settings.Theme. Blue Mode is the default and has no
+// class on the document root; dark and light add their palette class.
 const (
-	ThemeLight = "light"
+	ThemeBlue  = "blue"
 	ThemeDark  = "dark"
+	ThemeLight = "light"
 )
 
 // Defaults for settings the config file may not specify: the values that
@@ -124,11 +126,11 @@ type Settings struct {
 }
 
 // defaultSettings returns the settings used on first run and as the fallback
-// for values missing from the file. Light mode is the default theme and
+// for values missing from the file. Blue Mode is the default theme and
 // window geometry is not tracked until the user asks for it.
 func defaultSettings() Settings {
 	return Settings{
-		Theme:             ThemeLight,
+		Theme:             ThemeBlue,
 		SaveWindowPos:     false,
 		WindowWidth:       defaultWindowWidth,
 		WindowHeight:      defaultWindowHeight,
@@ -170,8 +172,8 @@ func settingsPath() (string, error) {
 // normalized repairs values that are absent or nonsensical, so a hand-edited
 // or partially written config still yields a usable result.
 func (s Settings) normalized() Settings {
-	if s.Theme != ThemeDark && s.Theme != ThemeLight {
-		s.Theme = ThemeLight
+	if s.Theme != ThemeBlue && s.Theme != ThemeDark && s.Theme != ThemeLight {
+		s.Theme = ThemeBlue
 	}
 	if s.RadioAddress == "" {
 		s.RadioAddress = defaultRadioAddress
@@ -399,13 +401,17 @@ func (a *App) SaveFilterOptions(frequencyFilterMode, currentTimeFilter string) e
 }
 
 // themeBackground returns the native window background colour matching the
-// theme, so no flash of the wrong colour is visible before the webview
-// paints. The dark value is the one previously hardcoded in main.go.
+// theme's --bg token, so no flash of the wrong colour is visible before the
+// webview paints.
 func themeBackground(theme string) application.RGBA {
-	if theme == ThemeDark {
-		return application.NewRGB(27, 38, 54)
+	switch theme {
+	case ThemeDark:
+		return application.NewRGB(30, 30, 30)
+	case ThemeLight:
+		return application.NewRGB(244, 246, 249)
+	default: // Blue Mode
+		return application.NewRGB(26, 26, 46)
 	}
-	return application.NewRGB(245, 246, 248)
 }
 
 // emitEvent sends a backend event to the open windows. It is a no-op when no
@@ -486,8 +492,15 @@ func (a *App) SaveSettings(s Settings) error {
 		emitEvent("radioRestarted", true)
 	}
 
-	// Tell the open windows about the new theme so they switch immediately.
+	// Tell the open windows about the new theme so they switch immediately,
+	// and repaint the native window backgrounds to match the new palette.
 	if previous.Theme != s.Theme {
+		bg := themeBackground(s.Theme)
+		for _, w := range []*application.WebviewWindow{mainWindow, settingsWindow, importWindow} {
+			if w != nil {
+				w.SetBackgroundColour(bg)
+			}
+		}
 		emitEvent("themeChanged", s.Theme)
 	}
 	// Tell the open windows the restrict-frequency setting changed so the

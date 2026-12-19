@@ -112,6 +112,15 @@ func daemonArgs(s Settings) ([]string, error) {
 	network := portKnown && portType == "Network link"
 	noPort := portKnown && portType == "None"
 
+	// A known serial backend with no port would let rigctld start with
+	// hamlib's default device and then hang every command; reject it up front
+	// instead of surfacing later as connection timeouts. Unknown backends stay
+	// permissive for older hamlib builds that cannot report capabilities.
+	if !network && !noPort && s.SerialPort == "" && portKnown && portType != "" {
+		return nil, fmt.Errorf("rig model %d uses the %s backend and needs a serial port; "+
+			"choose the serial device in Settings, Radio", s.RigModel, portType)
+	}
+
 	if network {
 		// A network backend reaches the rig through another rigctld, so its
 		// -r argument is that daemon's address, not a device file. Given a
@@ -435,6 +444,9 @@ func waitClosed(ch <-chan struct{}, timeout time.Duration) bool {
 // the dialog, because killing it could disrupt another program using the rig.
 func (a *App) restartDaemon(s Settings) error {
 	if !a.ownsDaemon() && a.probeDaemon(s.RadioAddress) {
+		if _, err := daemonArgs(s); err != nil {
+			return err
+		}
 		setDaemonNote("A rigctld daemon started outside this app is in use, so it was not restarted. " +
 			"Restart that daemon to apply these settings.")
 		return nil

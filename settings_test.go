@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // resetSettingsPathCache clears the once-cached path so a test can point the
@@ -24,8 +26,8 @@ func TestSettingsRoundTrip(t *testing.T) {
 
 	// 1. No file yet: loadSettings must create it with defaults.
 	s := loadSettings()
-	if s.Theme != ThemeLight {
-		t.Errorf("default theme = %q, want light", s.Theme)
+	if s.Theme != ThemeBlue {
+		t.Errorf("default theme = %q, want blue", s.Theme)
 	}
 	if s.SaveWindowPos {
 		t.Error("default SaveWindowPos should be false")
@@ -103,7 +105,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := loadSettings(); got.Theme != ThemeLight || got.RadioAddress != defaultRadioAddress {
+	if got := loadSettings(); got.Theme != ThemeBlue || got.RadioAddress != defaultRadioAddress {
 		t.Errorf("malformed file should yield defaults, got %+v", got)
 	}
 	if got := loadSettings(); got.RigModel != 0 || got.BaudRate != defaultBaudRate || got.PollIntervalMs != defaultPollIntervalMs {
@@ -111,10 +113,28 @@ func TestSettingsRoundTrip(t *testing.T) {
 	}
 }
 
+// TestThemeBackground checks that each theme paints the native window with
+// its --bg colour, so there is no flash of another palette before first paint.
+func TestThemeBackground(t *testing.T) {
+	tests := []struct {
+		theme string
+		want  application.RGBA
+	}{
+		{ThemeBlue, application.NewRGB(26, 26, 46)},
+		{ThemeDark, application.NewRGB(30, 30, 30)},
+		{ThemeLight, application.NewRGB(244, 246, 249)},
+	}
+	for _, tc := range tests {
+		if got := themeBackground(tc.theme); got != tc.want {
+			t.Errorf("themeBackground(%q) = %+v, want %+v", tc.theme, got, tc.want)
+		}
+	}
+}
+
 func TestSettingsNormalized(t *testing.T) {
 	s := Settings{Theme: "bogus", RadioAddress: "", WindowWidth: -5}.normalized()
-	if s.Theme != ThemeLight {
-		t.Errorf("invalid theme should normalize to light, got %q", s.Theme)
+	if s.Theme != ThemeBlue {
+		t.Errorf("invalid theme should normalize to blue, got %q", s.Theme)
 	}
 	if s.RadioAddress != defaultRadioAddress {
 		t.Errorf("empty address should normalize to default, got %q", s.RadioAddress)

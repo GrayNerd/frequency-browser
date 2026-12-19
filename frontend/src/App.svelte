@@ -17,12 +17,11 @@
     SetFrequency,
     GetMode,
     GetRadioStatus,
+    GetDaemonStatus,
     SendCustomCommand,
     GetFrequencyRange,
     GetSettings,
-    LoadColumnWidths,
     SaveColumnWidths,
-    LoadColumnOrder,
     SaveColumnOrder,
     SaveFilterOptions,
   } from "../bindings/frequency-browser/app";
@@ -33,6 +32,11 @@
   let tableContainer;
   let tabulatorInitialized = false;
   let hasMounted = false;
+
+  // Column layout from the persisted settings, applied when Tabulator is
+  // constructed so restore does not race its initial fitColumns layout.
+  let initialColumnWidths = null;
+  let initialColumnOrder = null;
 
   // Data State
   let allData = [];
@@ -150,8 +154,23 @@
     return khz >= rigMinKhz && khz <= rigMaxKhz;
   }
 
+  // True when the daemon is reachable. `connected` is based on the poll loop,
+  // which is intentionally off for "Never"; the daemon probe keeps startup
+  // reads working with polling disabled while avoiding binding errors when no
+  // daemon is running at all.
+  async function radioReady() {
+    if (connected) return true;
+    try {
+      const status = await GetDaemonStatus();
+      return Boolean(status && status.running);
+    } catch (err) {
+      return false;
+    }
+  }
+
   // Ask the backend for the connected rig's tuning range.
   async function loadRigRange() {
+    if (!(await radioReady())) return;
     try {
       const range = await GetFrequencyRange();
       if (range && isFinite(range.minKhz) && isFinite(range.maxKhz)) {
@@ -561,6 +580,118 @@
     return filterMinutes >= startMinutes || filterMinutes <= endMinutes;
   }
 
+  function defaultTableColumns() {
+    return [
+      { title: "kHz", field: "khz", headerFilter: "input", width: 60 },
+      {
+        title: "Start",
+        field: "startTime",
+        headerFilter: "input",
+        width: 75,
+      },
+      {
+        title: "End",
+        field: "endTime",
+        headerFilter: "input",
+        width: 75,
+      },
+      {
+        title: "Days 1=Su",
+        field: "days",
+        headerFilter: "input",
+        width: 105,
+        formatter: (cell) => {
+          const span = document.createElement("span");
+          span.textContent = cell.getValue();
+          return span;
+        },
+      },
+      {
+        title: "Country",
+        field: "country",
+        headerFilter: "input",
+        widthShrink: 1,
+        minWidth: 100,
+      },
+      {
+        title: "Station",
+        field: "station",
+        headerFilter: "input",
+        widthShrink: 2,
+        minWidth: 100,
+      },
+      {
+        title: "Language",
+        field: "language",
+        headerFilter: "input",
+        widthShrink: 1,
+        minWidth: 100,
+      },
+      {
+        title: "Target",
+        field: "target",
+        headerFilter: "input",
+        widthShrink: 1,
+        minWidth: 100,
+      },
+      {
+        title: "Transmitter",
+        field: "transmitter",
+        headerFilter: "input",
+        widthShrink: 1,
+        minWidth: 80,
+      },
+      {
+        title: "Source",
+        field: "source",
+        headerFilter: "input",
+        width: 79,
+      },
+    ];
+  }
+
+  // Apply the saved order and widths to the column definitions before the
+  // table exists. Passing explicit widths here matters because Tabulator's
+  // fitColumns layout otherwise recalculates columns without a definition
+  // width on every layout refresh, discarding a restored user width.
+  function initialTableColumns() {
+    const base = defaultTableColumns();
+    const byField = new Map(base.map((col) => [col.field, col]));
+    const ordered = [];
+    const seen = new Set();
+
+    if (Array.isArray(initialColumnOrder)) {
+      for (const field of initialColumnOrder) {
+        const col = byField.get(field);
+        if (col && !seen.has(field)) {
+          ordered.push(col);
+          seen.add(field);
+        }
+      }
+    }
+    for (const col of base) {
+      if (!seen.has(col.field)) {
+        ordered.push(col);
+        seen.add(col.field);
+      }
+    }
+
+    return ordered.map((col) => {
+      const savedWidth = initialColumnWidths
+        ? initialColumnWidths[col.field]
+        : undefined;
+      if (typeof savedWidth === "number" && savedWidth > 0) {
+        const next = { ...col, width: savedWidth };
+        // Keep the user's exact width; fitColumns would otherwise shrink a
+        // flexible column to fill the container.
+        delete next.widthShrink;
+        delete next.widthGrow;
+        return next;
+      }
+      return col;
+    });
+  }
+
   function initTabulator(data) {
     console.log("Initializing Tabulator with data:", data.length, "records");
     if (tabulatorInitialized && table) {
@@ -594,129 +725,23 @@
           pinnedKhz !== null && parseFloat(row.getData().khz) === pinnedKhz;
         el.classList.toggle("row-pinned", isPinned);
       },
-      columns: [
-        { title: "kHz", field: "khz", headerFilter: "input", width: 60 },
-        {
-          title: "Start",
-          field: "startTime",
-          headerFilter: "input",
-          width: 75,
-        },
-        {
-          title: "End",
-          field: "endTime",
-          headerFilter: "input",
-          width: 75,
-        },
-        {
-          title: "Days 1=Su",
-          field: "days",
-          headerFilter: "input",
-          width: 105,
-          formatter: (cell) => {
-            // Create a span element with the desired font family
-            const span = document.createElement("span");
-            span.style.fontFamily = "monospace";
-            span.style.fontSize = "13px";
-            span.textContent = cell.getValue();
-            return span; // Return the span element
-          },
-        },
-        {
-          title: "Country",
-          field: "country",
-          headerFilter: "input",
-          widthShrink: 1,
-          minWidth: 100,
-        },
-        {
-          title: "Station",
-          field: "station",
-          headerFilter: "input",
-          widthShrink: 2,
-          minWidth: 100,
-        },
-        {
-          title: "Language",
-          field: "language",
-          headerFilter: "input",
-          widthShrink: 1,
-          minWidth: 100,
-        },
-        {
-          title: "Target",
-          field: "target",
-          headerFilter: "input",
-          widthShrink: 1,
-          minWidth: 100,
-        },
-        {
-          title: "Transmitter",
-          field: "transmitter",
-          headerFilter: "input",
-          widthShrink: 1,
-          minWidth: 80,
-        },
-        {
-          title: "Source",
-          field: "source",
-          headerFilter: "input",
-          width: 79,
-        },
-      ],
+      columns: initialTableColumns(),
     });
 
-    // Restore persisted column widths, if any. Columns without a saved width
-    // keep the default declared above.
-    (async () => {
-      try {
-        const saved = await LoadColumnWidths();
-        if (saved) {
-          for (const col of table.getColumns()) {
-            const field = col.getField();
-            const width = saved[field];
-            if (field && typeof width === "number" && width > 0) {
-              col.setWidth(width);
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Could not load column widths:", err);
-      }
-    })();
-
-    // Restore persisted column order, if any. Columns are moved to match the
-    // saved field order; any column not mentioned keeps its relative position.
-    (async () => {
-      try {
-        const saved = await LoadColumnOrder();
-        if (saved && saved.length > 0) {
-          const fields = saved.filter((f) => typeof f === "string");
-          // Walk the saved order left to right, moving each field to its
-          // target position so the final order matches.
-          let insertAfter = null;
-          for (const field of fields) {
-            const col = table.getColumn(field);
-            if (col) {
-              col.move(insertAfter);
-              insertAfter = field;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Could not load column order:", err);
-      }
-    })();
-
     // Persist column widths whenever the user resizes a column, so the layout
-    // survives between sessions.
+    // survives between sessions and later fitColumns refreshes keep it.
     table.on("columnResized", async (column) => {
       try {
         const widths = {};
         for (const col of table.getColumns()) {
           const field = col.getField();
           if (field) {
-            widths[field] = col.getWidth();
+            const width = col.getWidth();
+            widths[field] = width;
+            const definition = col.getDefinition();
+            definition.width = width;
+            delete definition.widthShrink;
+            delete definition.widthGrow;
           }
         }
         await SaveColumnWidths(widths);
@@ -850,10 +875,21 @@
     }
   }
 
-  // Applies the persisted or newly saved theme by toggling the light
-  // palette on the document root; the CSS variables in theme.css do the rest.
+  // Applies the current theme by toggling the palette classes on the document
+  // root: Blue Mode is the absence of both classes, dark and light add theirs.
+  // The CSS variables in theme.css do the rest.
   function applyTheme(theme) {
-    document.documentElement.classList.toggle("theme-light", theme !== "dark");
+    const root = document.documentElement;
+    const light = theme === "light";
+    const dark = theme === "dark";
+    root.classList.toggle("theme-light", light);
+    root.classList.toggle("theme-dark", dark);
+    root.style.colorScheme = light ? "light" : "dark";
+    try {
+      localStorage.setItem("frequency-browser-theme", light ? "light" : dark ? "dark" : "blue");
+    } catch (e) {
+      // localStorage is only a best-effort pre-paint hint.
+    }
   }
 
   onMount(() => {
@@ -881,6 +917,8 @@
               currentTimeFilter = settings.currentTimeFilter;
             }
             restrictFrequency = settings.restrictFrequency ?? false;
+            initialColumnWidths = settings.columnWidths ?? null;
+            initialColumnOrder = settings.columnOrder ?? null;
           }
         } catch (themeErr) {
           console.warn("Could not load theme:", themeErr);
@@ -935,8 +973,16 @@
 
     const unsubConnection = Events.On("connectionStatus", (ev) => {
       const isConnected = ev.data;
+      const wasConnected = connected;
       connected = isConnected;
       statusMessage = isConnected ? "Connected to radio" : "Disconnected";
+      if (isConnected && !wasConnected) {
+        (async () => {
+          await updateFrequencyFromRadio();
+          await loadRigRange();
+          applyAllFilters();
+        })();
+      }
     });
 
     const unsubTheme = Events.On("themeChanged", (ev) => {
@@ -1079,7 +1125,7 @@
     void SaveFilterOptions(frequencyFilterMode, currentTimeFilter);
     // Leaving manual frequency mode: sync the display to the radio's actual
     // frequency so the grid reflects the rig rather than the last manual entry.
-    if (wasManual && mode !== "manual") {
+    if (wasManual && mode !== "manual" && (await radioReady())) {
       try {
         const currentFreq = await GetCurrentFrequency();
         if (currentFreq !== undefined) {
@@ -1095,6 +1141,7 @@
   }
   
   async function updateFrequencyFromRadio() {
+    if (!(await radioReady())) return;
     try {
       const currentFreq = await GetCurrentFrequency();
       if (currentFreq !== undefined) {
@@ -1185,9 +1232,9 @@
 </script>
 
 <main>
-  <div class="header">
+  <div class="header form-container">
     <div class="frequency-box">
-      <div class="frequency-label">Frequency</div>
+      <label class="frequency-label" for="radio-input">Frequency</label>
       <div class="frequency-display-container">
         <input
           id="radio-input"
@@ -1257,7 +1304,7 @@
     </div>
 
     <div class="frequency-box time-control-box">
-      <div class="time-label">Time</div>
+      <label class="time-label" for="utc-time-display">Time</label>
       <div class="time-display-container">
         <input
           id="utc-time-display"
@@ -1347,37 +1394,37 @@
 
 <style>
   .debug {
-    color: var(--debug-fg);
-    padding: 10px;
-    margin-bottom: 15px;
-    background-color: var(--debug-bg);
+    color: var(--fg-muted);
+    background-color: var(--bg-panel);
+    border-left: 4px solid var(--border-strong);
     border-radius: 4px;
-    border-left: 4px solid var(--debug-accent);
     font-family: monospace;
-    font-size: 12px;
+    font-size: 0.8rem;
     overflow-x: auto;
+    padding: 8px 10px;
   }
 
   .error {
     color: var(--danger);
-    padding: 10px;
-    margin-bottom: 15px;
-    background-color: var(--error-bg);
-    border-radius: 4px;
+    background-color: var(--bg-panel);
     border-left: 4px solid var(--danger);
+    border-radius: 4px;
+    font-weight: bold;
+    padding: 8px 10px;
   }
 
   .frequency-box {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 4px;
-    background-color: var(--bg);
+    gap: 6px;
+    background-color: var(--bg-alt);
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     color: var(--fg);
     min-width: 220px;
+    padding: 8px 10px;
     position: relative;
   }
 
@@ -1395,10 +1442,16 @@
     justify-content: center;
   }
 
-  .frequency-label {
-    font-weight: bold;
-    font-size: 14px;
-    color: var(--fg);
+  .frequency-label,
+  .time-label {
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--accent);
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 400;
+    padding-bottom: 4px;
+    text-align: center;
+    width: 100%;
   }
 
   .frequency-options {
@@ -1411,15 +1464,15 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: 0.8rem;
     white-space: nowrap;
   }
 
   .header {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 10px;
-    padding: 0px;
+    padding: 0;
     flex-shrink: 0;
   }
 
@@ -1435,48 +1488,28 @@
   main {
     display: flex;
     flex-direction: column;
+    gap: 8px;
     height: 100vh;
-    padding: 8px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
-      Ubuntu, sans-serif;
+    padding: 10px;
+    font-family: inherit;
   }
 
-  .manual-frequency-input {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 6px 6px;
-    border: 2px solid var(--accent);
-    border-radius: 4px;
-    width: 120px;
-    text-align: center;
-    font-family: monospace;
-    background-color: var(--bg-input);
-    color: var(--fg);
-    font-size: 18px;
-    font-weight: bold;
-    z-index: 10;
-    box-shadow: 0 0 5px rgba(74, 144, 217, 0.5);
-  }
-
+  .manual-frequency-input,
   .manual-time-input {
     position: absolute;
     top: 0;
     left: 50%;
     transform: translateX(-50%);
-    padding: 6px 6px;
-    border: 2px solid var(--accent);
-    border-radius: 4px;
-    width: 80px;
     text-align: center;
-    font-family: monospace;
-    background-color: var(--bg-input);
-    color: var(--fg);
-    font-size: 18px;
-    font-weight: bold;
     z-index: 10;
-    box-shadow: 0 0 5px rgba(74, 144, 217, 0.5);
+  }
+
+  .manual-frequency-input {
+    width: 120px;
+  }
+
+  .manual-time-input {
+    width: 80px;
   }
 
   .radio-buttons {
@@ -1486,44 +1519,51 @@
     justify-content: center;
   }
 
-  .radio-input {
-    padding: 6px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    width: 120px;
-    text-align: center;
+  .radio-input,
+  .utc-time-display,
+  .manual-frequency-input,
+  .manual-time-input {
     font-family: monospace;
-    background-color: var(--bg-input);
-    color: var(--fg);
-    cursor: not-allowed;
     font-size: 18px;
     font-weight: bold;
+    height: auto;
+    text-align: center;
+  }
+
+  .radio-input {
+    width: 120px;
+    cursor: not-allowed;
   }
 
   .radio-option {
     white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
   }
 
   .radio-option span {
-    color: var(--fg);
-    font-weight: normal;
+    color: var(--accent);
+    font-weight: 400;
   }
 
   .success {
     color: var(--success-fg);
-    padding: 10px;
-    margin-bottom: 15px;
-    background-color: var(--success-bg);
+    background-color: var(--bg-panel);
+    border-left: 4px solid var(--success);
     border-radius: 4px;
-    border-left: 4px solid var(--success-accent);
+    font-weight: bold;
+    padding: 8px 10px;
   }
 
   .table-container {
     flex: 1;
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    background-color: var(--bg-alt);
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     overflow: hidden;
-    margin-top: 6px;
     min-height: 300px;
     position: relative;
   }
@@ -1537,7 +1577,7 @@
 
   .time-control-box .radio-option {
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 0.8rem;
   }
 
   .time-display-container {
@@ -1548,24 +1588,9 @@
     margin-bottom: 2px;
   }
 
-  .time-label {
-    font-weight: bold;
-    font-size: 14px;
-    color: var(--fg);
-  }
-
   .utc-time-display {
-    padding: 6px 6px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
     width: 80px;
-    text-align: center;
-    font-family: monospace;
-    background-color: var(--bg-input);
-    color: var(--fg);
     cursor: not-allowed;
-    font-size: 18px;
-    font-weight: bold;
   }
 
   :global(*) {
@@ -1581,26 +1606,28 @@
 
   :global(.tabulator) {
     height: 100% !important;
-    background-color: var(--bg);
+    background: transparent;
+    border: none;
+    border-radius: 6px;
     color: var(--fg);
-    border-color: var(--border);
+    font-size: 0.8rem;
   }
 
   :global(.tabulator .tabulator-tableholder) {
     height: calc(100% - 40px) !important;
-    background-color: var(--bg);
+    background: transparent;
   }
 
-  /* Header row: dark surface with lighter text. */
+  /* Header row: header surface with bold text. */
   :global(.tabulator .tabulator-header) {
-    background-color: var(--bg-input);
+    background: var(--bg-header);
     color: var(--fg);
-    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    border: none;
   }
 
   :global(.tabulator .tabulator-header .tabulator-col) {
-    background-color: var(--bg-input);
-    color: var(--fg);
+    background: var(--bg-header);
     border-right: 1px solid var(--border);
   }
 
@@ -1611,7 +1638,7 @@
   :global(.tabulator .tabulator-header .tabulator-col:hover),
   :global(.tabulator .tabulator-header .tabulator-col.tabulator-sortable:not(.tabulator-col-group):hover),
   :global(.tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover) {
-    background-color: var(--row-hover) !important;
+    background: var(--bg-panel) !important;
     color: var(--fg);
   }
 
@@ -1626,7 +1653,17 @@
     background-color: var(--bg);
     color: var(--fg);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    height: 1.4rem;
+    padding: 2px 7px;
+    transition: all 0.3s;
+  }
+
+  :global(.tabulator .tabulator-header .tabulator-col .tabulator-header-filter input:focus) {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
   }
 
   :global(.tabulator .tabulator-header .tabulator-col .tabulator-header-filter input::placeholder) {
@@ -1635,34 +1672,41 @@
 
   /* Detail records. */
   :global(.tabulator .tabulator-row) {
-    background-color: var(--bg);
+    background-color: var(--bg-alt);
     color: var(--fg);
     border-bottom: 1px solid var(--border);
+    height: 25px;
+    min-height: 25px;
   }
 
   :global(.tabulator .tabulator-row.tabulator-row-even) {
-    background-color: var(--bg-input);
+    background-color: var(--bg-hover);
+  }
+
+  :global(.tabulator .tabulator-row:hover),
+  :global(.tabulator .tabulator-row.tabulator-selectable:hover) {
+    background-color: var(--bg-panel);
   }
 
   :global(.tabulator .tabulator-row .tabulator-cell) {
     background-color: transparent;
     color: var(--fg);
     border-right: 1px solid var(--border);
-  }
-
-  :global(.tabulator .tabulator-row.tabulator-selectable:hover) {
-    background-color: var(--row-hover);
+    line-height: 1.2;
+    padding: 2px 8px;
+    vertical-align: middle;
   }
 
   :global(.tabulator .tabulator-row.tabulator-selected) {
-    background-color: var(--row-selected);
+    background-color: var(--bg-panel);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   /* Row the user last clicked: keep it visually anchored across refilters */
   :global(.tabulator .tabulator-row.row-pinned) {
-    background-color: var(--row-pinned-bg) !important;
+    background-color: var(--bg-panel) !important;
     color: var(--fg) !important;
-    box-shadow: inset 3px 0 0 var(--row-pinned-accent);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   :global(.tabulator .tabulator-row.row-pinned .tabulator-cell) {
