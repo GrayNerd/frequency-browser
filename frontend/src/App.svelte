@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { Events } from "@wailsio/runtime";
   import { MoveRowsModule, TabulatorFull as Tabulator } from "tabulator-tables";
   import "tabulator-tables/dist/css/tabulator.min.css";
@@ -25,7 +25,6 @@
     SaveColumnOrder,
     SaveFilterOptions,
   } from "../bindings/frequency-browser/app";
-  import app from "./main";
 
   // UI State and Components
   let table;
@@ -75,6 +74,13 @@
     debugInfo = "";
   }
 
+  function clearManualInputDebounce() {
+    if (manualInputDebounceTimer !== null) {
+      clearTimeout(manualInputDebounceTimer);
+      manualInputDebounceTimer = null;
+    }
+  }
+
   // Radio Configuration and State
   let config = {
     address: "localhost:4532",
@@ -94,6 +100,14 @@
   // rebuild the grid for every character.
   let debouncedEditableFrequency = "";
   let manualInputDebounceTimer = null;
+  // True once the user has typed in the current manual session. Prevents the
+  // startup/radio refresh from replacing an edit with the radio frequency.
+  let manualFrequencyUserEdited = false;
+  // Bound to the manual frequency input so focusing waits for Svelte's DOM
+  // update instead of relying on a fixed timeout.
+  let manualFrequencyInput = null;
+  // Invalidates an in-flight restore-from-radio when the mode changes again.
+  let frequencyFilterChangeSeq = 0;
 
   // Time Filtering
   let currentTimeFilter = "now";
@@ -347,6 +361,7 @@
   }
 
   function handleManualInput(event) {
+    manualFrequencyUserEdited = true;
     const input = event.target.value;
     const filteredInput = input.replace(/[^0-9.]/g, "");
 
@@ -364,9 +379,7 @@
 
     // Restart the debounce window; the consolidated reactive trigger picks the
     // value up once it settles.
-    if (manualInputDebounceTimer !== null) {
-      clearTimeout(manualInputDebounceTimer);
-    }
+    clearManualInputDebounce();
     manualInputDebounceTimer = setTimeout(() => {
       manualInputDebounceTimer = null;
       debouncedEditableFrequency = editableFrequency;
@@ -401,10 +414,7 @@
           // Enter applies immediately: flush any pending debounce so the
           // filters use exactly the frequency being tuned to. The reactive
           // trigger then re-filters when the radio frequency updates.
-          if (manualInputDebounceTimer !== null) {
-            clearTimeout(manualInputDebounceTimer);
-            manualInputDebounceTimer = null;
-          }
+          clearManualInputDebounce();
           debouncedEditableFrequency = editableFrequency;
           await SetFrequency(freqValue);
           frequency = freqValue;
@@ -923,8 +933,17 @@
         } catch (themeErr) {
           console.warn("Could not load theme:", themeErr);
         }
+        // Seed a persisted manual session immediately so the input is usable
+        // while the radio probes run. After the radio frequency arrives, update
+        // that seed only if the user has not already typed something.
+        if (frequencyFilterMode === "manual") {
+          enterManualFrequencyMode();
+        }
         await updateStatus();
         await updateFrequencyFromRadio();
+        if (frequencyFilterMode === "manual" && !manualFrequencyUserEdited) {
+          enterManualFrequencyMode({ focus: false });
+        }
         // Learn the rig's tuning range before filtering so unreadable
         // frequencies never appear in the table.
         await loadRigRange();
@@ -1014,10 +1033,7 @@
       unsubTheme();
       unsubRestrict();
       unsubRadio();
-      if (manualInputDebounceTimer !== null) {
-        clearTimeout(manualInputDebounceTimer);
-        manualInputDebounceTimer = null;
-      }
+      clearManualInputDebounce();
       if (table) {
         table.destroy();
         table = null;
@@ -1118,24 +1134,68 @@
     console.log("Time filter changed to:", filterType, "showManualTimeInput:", showManualTimeInput);
   }
 
+  async function focusManualFrequencyInput() {
+    await tick();
+    // A hidden window pauses requestAnimationFrame; bail out instead of
+    // focusing later when it happens to become visible.
+    if (document.visibilityState !== "visible") return;
+    // Let the browser finish handling the click that changed the radio, so its
+    // default focus handling does not immediately take focus back from the
+    // newly mounted manual input.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // Do not steal focus if the user changed away from manual mode in the
+    // meantime (or the component was torn down).
+    if (
+      document.visibilityState !== "visible" ||
+      frequencyFilterMode !== "manual" ||
+      !manualFrequencyInput
+    ) {
+      return;
+    }
+    manualFrequencyInput.focus();
+    manualFrequencyInput.select();
+  }
+
+  function enterManualFrequencyMode({ focus = true } = {}) {
+    // Seed the editable value from the radio's current frequency once, and
+    // publish it immediately so switching into manual mode filters right away.
+    // Typing must not re-run this: the input is the source of truth while in
+    // manual mode.
+    manualFrequencyUserEdited = false;
+    clearManualInputDebounce();
+    const initial = formatFrequency(frequency);
+    editableFrequency = initial;
+    debouncedEditableFrequency = initial;
+    if (focus) void focusManualFrequencyInput();
+  }
+
   async function handleFrequencyFilterChange(mode) {
     const wasManual = frequencyFilterMode === "manual";
+    const changeSeq = ++frequencyFilterChangeSeq;
     // The consolidated reactive trigger re-filters when the mode changes.
     frequencyFilterMode = mode;
     void SaveFilterOptions(frequencyFilterMode, currentTimeFilter);
-    // Leaving manual frequency mode: sync the display to the radio's actual
-    // frequency so the grid reflects the rig rather than the last manual entry.
-    if (wasManual && mode !== "manual" && (await radioReady())) {
-      try {
-        const currentFreq = await GetCurrentFrequency();
-        if (currentFreq !== undefined) {
-          frequency =
-            typeof currentFreq === "string"
-              ? parseFloat(currentFreq)
-              : currentFreq;
+    if (mode === "manual" && !wasManual) {
+      enterManualFrequencyMode();
+    } else if (wasManual && mode !== "manual") {
+      manualFrequencyUserEdited = false;
+      clearManualInputDebounce();
+      // Leaving manual frequency mode: sync the display to the radio's actual
+      // frequency so the grid reflects the rig rather than the last manual
+      // entry. Ignore the result if the user changed modes again meanwhile.
+      if (await radioReady()) {
+        try {
+          const currentFreq = await GetCurrentFrequency();
+          if (changeSeq !== frequencyFilterChangeSeq) return;
+          if (currentFreq !== undefined) {
+            frequency =
+              typeof currentFreq === "string"
+                ? parseFloat(currentFreq)
+                : currentFreq;
+          }
+        } catch (error) {
+          console.error("Failed to restore frequency from radio:", error);
         }
-      } catch (error) {
-        console.error("Failed to restore frequency from radio:", error);
       }
     }
   }
@@ -1156,24 +1216,13 @@
     }
   }
 
-  $: if (frequencyFilterMode === "manual") {
-    manualFrequency = true;
-    editableFrequency = formatFrequency(frequency);
-    // Publish the settled value immediately, without the typing debounce, so
-    // switching into manual mode filters right away around the radio's
-    // current frequency.
-    debouncedEditableFrequency = editableFrequency;
-    showManualInput = true;
-    setTimeout(() => {
-      const manualInput = document.getElementById("manual-frequency-input");
-      if (manualInput) {
-        manualInput.focus();
-        manualInput.select();
-      }
-    }, 50);
-  } else {
-    manualFrequency = false;
-    showManualInput = false;
+  // Manual mode only toggles the visibility/freeze flags; initializing the
+  // editable value lives in enterManualFrequencyMode so typing is not reset
+  // by a reactive dependency on editableFrequency.
+  $: {
+    const isManual = frequencyFilterMode === "manual";
+    manualFrequency = isManual;
+    showManualInput = isManual;
   }
 
   // Any message shown at the bottom of the window disappears after a few
@@ -1251,6 +1300,7 @@
             type="text"
             class="manual-frequency-input"
             maxlength="10"
+            bind:this={manualFrequencyInput}
             value={editableFrequency}
             on:input={handleManualInput}
             on:keydown={handleManualKeypress}

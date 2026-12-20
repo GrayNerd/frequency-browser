@@ -130,7 +130,11 @@ static int showWindowAt(void *window, int x, int y) {
 
 	// GTK presents the window (it is already mapped) and starts rendering, writing
 	// its own hints and gravity: ours go back, and only then is the window shown.
+	// On GTK4/client-side-decoration setups present() can shift the surface by
+	// its shadow margin, so move it back to the target position while it is
+	// still transparent, before revealing it.
 	gtk_window_present(GTK_WINDOW(widget));
+	XMoveWindow(xdisplay, xwindow, x - left, y - top);
 	setPositionHints(xdisplay, xwindow, x - left, y - top);
 	attributes.win_gravity = StaticGravity;
 	XChangeWindowAttributes(xdisplay, xwindow, CWWinGravity, &attributes);

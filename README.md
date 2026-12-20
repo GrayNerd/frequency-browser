@@ -89,6 +89,15 @@ Some tests download schedules from the live EiBi/HFCC/AOKI sites, and some
 exercise a real `rigctld`; they skip themselves when the network or hamlib is
 unavailable, or when `-short` is used.
 
+Frontend component tests use Vitest and Testing Library with mocked Wails
+bindings and Tabulator:
+
+```sh
+cd frontend
+npm test
+npm run test:watch   # optional watch mode
+```
+
 ## Data and configuration
 
 Downloaded schedules and user settings are stored in the platform's per-user

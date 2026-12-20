@@ -217,6 +217,9 @@ func main() {
 		OnClick(func(*application.Context) {
 			openSettings()
 		})
+	appMenu.Add("About").OnClick(func(*application.Context) {
+		app.Menu.ShowAbout()
+	})
 	app.Menu.Set(appMenu)
 
 	// The Settings window reports its unsaved state whenever the address field
