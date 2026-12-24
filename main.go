@@ -91,18 +91,19 @@ func openSettings() {
 	settingsWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Settings",
 		Width:  520,
-		Height: 678,
+		Height: 712,
 		URL:    "/settings.html",
 		// Themed so the native background matches the webview palette.
 		BackgroundColour: themeBackground(appService.currentSettings().Theme),
 		Hidden:           true,
 		// Fixed size: the Radio tab is laid out for exactly this window, so
 		// neither resizing nor a different size can clip or force scrolling.
+		// The extra height leaves room for the CAT control Test button.
 		DisableResize: true,
 		MinWidth:      520,
-		MinHeight:     678,
+		MinHeight:     712,
 		MaxWidth:      520,
-		MaxHeight:     678,
+		MaxHeight:     712,
 		// The Settings window is a dialog: it gets no menu of its own (an
 		// empty one, so it does not fall back to the application menu).
 		Linux: application.LinuxWindow{
@@ -297,11 +298,6 @@ func createMainWindow(app *application.App) {
 	// Auxiliary windows must be closed before the main window, and an unsaved
 	// Settings window gets a say. The hook can cancel the close, so the
 	// orderly shutdown happens in requestShutdown instead.
-	mainWindow.RegisterHook(events.Common.WindowClosing, onMainWindowClosing)
-	mainWindow.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		movePrimaryMenuToStart(mainWindow)
-	})
-
 	// Build the platform implementation while the window is still hidden.
 	mainWindow.Run()
 

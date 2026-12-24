@@ -353,12 +353,40 @@ func (a *App) SendCustomCommand(command string) (string, error) {
     return a.sendRigCommand(command)
 }
 
-func (a *App) TestConnection() (bool, error) {
-    _, err := a.getFrequency()
-    if err != nil {
-        return false, err
-    }
-    return true, nil
+// TestConnection tests the Radio tab settings passed in from the form,
+// without saving them or disturbing the daemon the app is using. When the
+// selected Radio fields match the running daemon it asks that daemon for the
+// frequency; otherwise a throwaway rigctld is started on a free loopback port
+// with the selected rig and serial/network options, queried, and stopped. This
+// makes the Test button reflect unsaved edits instead of always reporting the
+// health of the old connection.
+func (a *App) TestConnection(s Settings) (bool, error) {
+	s = s.normalized()
+	if s.RigModel <= 0 {
+		return false, errors.New("no rig selected; choose a rig in the Radio tab")
+	}
+
+	current := a.currentSettings()
+	address := current.RadioAddress
+	if address == "" {
+		address = a.config.Address
+	}
+	if address == "" {
+		address = defaultRadioAddress
+	}
+	s.RadioAddress = address
+
+	if !radioChanged(current, s) && a.probeDaemon(address) {
+		if _, err := a.getFrequency(); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+
+	if err := a.testDaemonSettings(s); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 

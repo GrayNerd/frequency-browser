@@ -231,8 +231,17 @@ export function StartPolling(): $CancellablePromise<void> {
     return $Call.ByID(2487729474);
 }
 
-export function TestConnection(): $CancellablePromise<boolean> {
-    return $Call.ByID(1257240193);
+/**
+ * TestConnection tests the Radio tab settings passed in from the form,
+ * without saving them or disturbing the daemon the app is using. When the
+ * selected Radio fields match the running daemon it asks that daemon for the
+ * frequency; otherwise a throwaway rigctld is started on a free loopback port
+ * with the selected rig and serial/network options, queried, and stopped. This
+ * makes the Test button reflect unsaved edits instead of always reporting the
+ * health of the old connection.
+ */
+export function TestConnection(s: $models.Settings): $CancellablePromise<boolean> {
+    return $Call.ByID(1257240193, s);
 }
 
 export function UpdateConfig(address: string): $CancellablePromise<void> {

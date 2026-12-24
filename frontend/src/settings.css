@@ -306,3 +306,38 @@ body {
   gap: 8px;
   justify-content: flex-end;
 }
+
+/* Test button sits at the lower left of the CAT control box. Its green/red
+ * result state is applied by settings.js after the test finishes. */
+.cat-test-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+#test-connection {
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: bold;
+  padding: 4px 14px;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.3s;
+}
+
+#test-connection:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+#test-connection.test-ok,
+#test-connection.test-ok:hover:not(:disabled) {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+#test-connection.test-fail,
+#test-connection.test-fail:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}

@@ -11,6 +11,7 @@ import {
   GetSerialPorts,
   GetDaemonStatus,
   GetRigctlVersion,
+  TestConnection,
 } from "../bindings/frequency-browser/app";
 import { Events, Window } from "@wailsio/runtime";
 import {
@@ -33,6 +34,7 @@ const messageEl = document.getElementById("message");
 const saveWindowPosInput = document.getElementById("save-window-pos");
 const restrictFrequencyInput = document.getElementById("restrict-frequency");
 const saveNowButton = document.getElementById("save-now");
+const testConnectionButton = document.getElementById("test-connection");
 
 // The settings as last loaded or saved. The dirty check compares the form
 // against this snapshot, and saving sends it back with the edited fields
@@ -191,6 +193,54 @@ function isNetworkBackend(rigModel) {
 // it does not take a network address: it has nothing to configure.
 function hasNoPort(rigModel) {
   return rigPortTypes.get(Number(rigModel)) === "None";
+}
+
+// Clears the last CAT test result so the button returns to its neutral state.
+// Bumping the sequence also ignores a test that was still in flight when a
+// field changed.
+let testSequence = 0;
+function resetTestResult() {
+  testSequence += 1;
+  testConnectionButton.classList.remove("test-ok", "test-fail");
+  testConnectionButton.disabled = false;
+  testConnectionButton.removeAttribute("aria-busy");
+  testConnectionButton.title = "Test the connection to the radio";
+}
+
+// Tests the CAT settings currently shown in the Radio tab, without saving
+// them. The button turns green when that rig answers and red when it does not.
+async function testCatConnection() {
+  const sequence = ++testSequence;
+  // Clear any previous success/failure text while the new test runs.
+  show("", false);
+  testConnectionButton.classList.remove("test-ok", "test-fail");
+  testConnectionButton.disabled = true;
+  testConnectionButton.setAttribute("aria-busy", "true");
+  testConnectionButton.title = "Testing connection to the radio...";
+  try {
+    const ok = await TestConnection(collect());
+    if (sequence !== testSequence) return;
+    if (ok) {
+      testConnectionButton.classList.add("test-ok");
+      testConnectionButton.title = "Connection successful";
+      show("CAT control test successful: connected to the radio.", false);
+    } else {
+      testConnectionButton.classList.add("test-fail");
+      testConnectionButton.title = "Connection failed";
+      show("CAT control test failed: the radio did not respond.", true);
+    }
+  } catch (err) {
+    if (sequence !== testSequence) return;
+    testConnectionButton.classList.add("test-fail");
+    const detail = (err && err.message) || String(err) || "connection failed";
+    testConnectionButton.title = `Connection failed: ${detail}`;
+    show(`CAT control test failed: ${detail}`, true);
+  } finally {
+    if (sequence === testSequence) {
+      testConnectionButton.disabled = false;
+      testConnectionButton.removeAttribute("aria-busy");
+    }
+  }
 }
 
 // WebKitGTK gives a flex fieldset containing nested fieldsets an inflated
@@ -378,6 +428,7 @@ async function loadCurrent() {
     pollIntervalSelect.value = String(clean.pollIntervalMs ?? 500);
 
     applyTheme(clean.theme);
+    resetTestResult();
     show("", false);
     refreshDaemonStatus();
     loadHamlibVersion();
@@ -417,24 +468,31 @@ document.querySelectorAll('input[name="schedule-list-mode"]').forEach((input) =>
 
 // Every other control just reports the unsaved state.
 saveWindowPosInput.addEventListener("change", reportState);
-networkAddressInput.addEventListener("input", reportState);
+pollIntervalSelect.addEventListener("change", reportState);
+
+// Changing a CAT control makes any earlier test result stale.
+function reportCatChange() {
+  resetTestResult();
+  reportState();
+}
+networkAddressInput.addEventListener("input", reportCatChange);
 for (const el of [
-  rigSelect,
   serialPortSelect,
   baudRateSelect,
   dtrSelect,
   rtsSelect,
-  pollIntervalSelect,
 ]) {
-  el.addEventListener("change", reportState);
+  el.addEventListener("change", reportCatChange);
 }
 rigSelect.addEventListener("change", () => {
   refreshCatControl();
-  reportState();
+  reportCatChange();
 });
 document
   .querySelectorAll('input[name="data-bits"], input[name="stop-bits"], input[name="handshake"]')
-  .forEach((input) => input.addEventListener("change", reportState));
+  .forEach((input) => input.addEventListener("change", reportCatChange));
+
+testConnectionButton.addEventListener("click", testCatConnection);
 
 saveNowButton.addEventListener("click", async () => {
   try {

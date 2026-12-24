@@ -289,17 +289,8 @@ func (a *App) ensureDaemon() error {
 // startDaemon launches rigctld with the given settings and waits for its socket
 // to accept connections, so the very next rig command succeeds.
 func (a *App) startDaemon(s Settings) error {
-	// Fail fast when the device is not there. hamlib would otherwise retry a
-	// missing port indefinitely without ever binding its socket, which the
-	// user would experience as a long freeze and then a vague timeout.
-	if s.SerialPort != "" {
-		// Only a serial backend opens a device file; a network backend's -r is
-		// a host:port and must not be stat()ed.
-		if portType, known := rigPortType(s.RigModel); !known || serialBackend(portType) {
-			if _, err := os.Stat(s.SerialPort); err != nil {
-				return fmt.Errorf("serial port %s is not available: %v", s.SerialPort, err)
-			}
-		}
+	if err := checkSerialPort(s); err != nil {
+		return err
 	}
 
 	args, err := daemonArgs(s)
@@ -376,6 +367,115 @@ func (a *App) startDaemon(s Settings) error {
 	a.stopDaemon()
 	return fmt.Errorf("rigctld did not listen on %s within %s%s",
 		s.RadioAddress, daemonStartTimeout, outputTail(buf))
+}
+
+// checkSerialPort fails fast when a serial backend names a device that is not
+// there. hamlib would otherwise retry a missing port indefinitely without ever
+// binding its socket, which the user would experience as a long freeze and then
+// a vague timeout. A network backend's -r is a host:port, not a device file,
+// so it is never stat()ed here.
+func checkSerialPort(s Settings) error {
+	if s.SerialPort == "" {
+		return nil
+	}
+	if portType, known := rigPortType(s.RigModel); !known || serialBackend(portType) {
+		if _, err := os.Stat(s.SerialPort); err != nil {
+			return fmt.Errorf("serial port %s is not available: %v", s.SerialPort, err)
+		}
+	}
+	return nil
+}
+
+// freeLoopbackAddress reserves and releases an ephemeral loopback port, for a
+// throwaway test daemon that must not collide with the running one.
+func freeLoopbackAddress() (string, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", fmt.Errorf("could not reserve a test port: %w", err)
+	}
+	address := ln.Addr().String()
+	ln.Close()
+	return address, nil
+}
+
+// testDaemonSettings validates s and starts a short-lived rigctld with it on a
+// private loopback port, then asks that daemon for the rig frequency. Nothing
+// global is touched: the app's own daemon, config, and poll loop keep running.
+// The throwaway process is always stopped and reaped before returning.
+func (a *App) testDaemonSettings(s Settings) error {
+	if err := checkSerialPort(s); err != nil {
+		return err
+	}
+
+	address, err := freeLoopbackAddress()
+	if err != nil {
+		return err
+	}
+	// Give the throwaway daemon its own socket so it never competes with the
+	// daemon this app is currently using.
+	s.RadioAddress = address
+	args, err := daemonArgs(s)
+	if err != nil {
+		return err
+	}
+	bin, err := rigctldPath()
+	if err != nil {
+		return err
+	}
+
+	buf := newOutputBuffer(4096)
+	cmd := exec.Command(bin, args...)
+	cmd.Stdout = buf
+	cmd.Stderr = buf
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("could not start %s: %w", bin, err)
+	}
+
+	done := make(chan struct{})
+	var waitErr error
+	go func() {
+		waitErr = cmd.Wait()
+		close(done)
+	}()
+	defer func() {
+		select {
+		case <-done:
+			return
+		default:
+		}
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+		if !waitClosed(done, daemonStopGrace) {
+			_ = cmd.Process.Kill()
+			waitClosed(done, daemonStopGrace)
+		}
+	}()
+
+	deadline := time.Now().Add(daemonStartTimeout)
+	for time.Now().Before(deadline) {
+		select {
+		case <-done:
+			message := "exited unexpectedly"
+			if waitErr != nil {
+				message = waitErr.Error()
+			}
+			return fmt.Errorf("rigctld could not start (%s)%s", message, outputTail(buf))
+		default:
+		}
+		if a.probeDaemon(address) {
+			time.Sleep(daemonSettleDelay)
+			if a.probeDaemon(address) {
+				probe := NewApp()
+				probe.config.Address = address
+				if _, err := probe.getFrequency(); err != nil {
+					return err
+				}
+				return nil
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return fmt.Errorf("rigctld did not listen on %s within %s%s",
+		address, daemonStartTimeout, outputTail(buf))
 }
 
 // outputTail renders the daemon's captured output as a suffix for an error.
