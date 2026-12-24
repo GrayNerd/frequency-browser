@@ -13,7 +13,10 @@ export type {
     ImportDates,
     LicenceInfo,
     RigModel,
+    ScheduleListColumn,
+    ScheduleListLayout,
     SerialPort,
     Settings,
-    SettingsState
+    SettingsState,
+    TableSort
 } from "./models.js";

@@ -96,6 +96,25 @@ export interface RigModel {
 }
 
 /**
+ * ScheduleListColumn is one column in the persisted schedule list layout.
+ */
+export interface ScheduleListColumn {
+    "field": string;
+    "width": number;
+}
+
+/**
+ * ScheduleListLayout is the saved order and widths of the schedule list
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
+ */
+export interface ScheduleListLayout {
+    "columns": ScheduleListColumn[] | null;
+    "sorters": TableSort[] | null;
+}
+
+/**
  * SerialPort is one candidate CAT device under /dev. Label carries the stable
  * /dev/serial/by-id description when the system provides one, so two identical
  * adapters can be told apart.
@@ -211,17 +230,11 @@ export interface Settings {
     "currentTimeFilter": string;
 
     /**
-     * ColumnWidths records the user-adjusted width of each Tabulator column,
-     * keyed by the column's field name. Persisted so the grid keeps its layout
-     * between sessions.
+     * ScheduleListMode controls the schedule list table: "dynamic" fits the
+     * columns to the table width and locks them (the default); "persistent"
+     * lets the user reorder and resize columns and keeps that layout.
      */
-    "columnWidths": { [_ in string]?: number } | null;
-
-    /**
-     * ColumnOrder records the user-adjusted order of the Tabulator columns,
-     * as field names. Persisted so the grid keeps its layout between sessions.
-     */
-    "columnOrder": string[] | null;
+    "scheduleListMode": string;
 }
 
 /**
@@ -236,4 +249,14 @@ export interface SettingsState {
      * user chooses Save during shutdown.
      */
     "settings": Settings;
+}
+
+/**
+ * TableSort is one saved Tabulator column sort. Field is the column field
+ * name and Dir is "asc" or "desc". Multiple entries keep Tabulator's
+ * multi-column sort priority order.
+ */
+export interface TableSort {
+    "field": string;
+    "dir": string;
 }

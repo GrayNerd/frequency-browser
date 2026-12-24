@@ -39,9 +39,9 @@ function makeState() {
       pollIntervalMs: 500,
       frequencyFilterMode: "all",
       currentTimeFilter: "all",
-      columnWidths: {},
-      columnOrder: [],
+      scheduleListMode: "dynamic",
     },
+    scheduleLayout: { columns: [], sorters: [] },
     radioStatus: {
       connected: true,
       address: "localhost:4532",
@@ -82,10 +82,20 @@ const defaultImplementations = {
   SendCustomCommand: async () => "",
   GetFrequencyRange: async () => ({ ...wailsMock.frequencyRange }),
   GetSettings: async () => wailsMock.settings,
-  LoadColumnWidths: async () => ({ ...wailsMock.settings.columnWidths }),
-  LoadColumnOrder: async () => [...wailsMock.settings.columnOrder],
-  SaveColumnWidths: async () => {},
-  SaveColumnOrder: async () => {},
+  GetScheduleListLayout: async () => ({
+    columns: wailsMock.scheduleLayout.columns.map((column) => ({
+      ...column,
+    })),
+    sorters: wailsMock.scheduleLayout.sorters.map((sorter) => ({
+      ...sorter,
+    })),
+  }),
+  SaveScheduleListLayout: async (layout) => {
+    wailsMock.scheduleLayout = {
+      columns: (layout?.columns ?? []).map((column) => ({ ...column })),
+      sorters: (layout?.sorters ?? []).map((sorter) => ({ ...sorter })),
+    };
+  },
   SaveFilterOptions: async (frequencyFilterMode, currentTimeFilter) => {
     wailsMock.settings.frequencyFilterMode = frequencyFilterMode;
     wailsMock.settings.currentTimeFilter = currentTimeFilter;
@@ -127,10 +137,8 @@ export const GetDaemonStatus = mocks.GetDaemonStatus;
 export const SendCustomCommand = mocks.SendCustomCommand;
 export const GetFrequencyRange = mocks.GetFrequencyRange;
 export const GetSettings = mocks.GetSettings;
-export const LoadColumnWidths = mocks.LoadColumnWidths;
-export const LoadColumnOrder = mocks.LoadColumnOrder;
-export const SaveColumnWidths = mocks.SaveColumnWidths;
-export const SaveColumnOrder = mocks.SaveColumnOrder;
+export const GetScheduleListLayout = mocks.GetScheduleListLayout;
+export const SaveScheduleListLayout = mocks.SaveScheduleListLayout;
 export const SaveFilterOptions = mocks.SaveFilterOptions;
 export const ImportEiBi = mocks.ImportEiBi;
 export const LoadEIBIList = mocks.LoadEIBIList;

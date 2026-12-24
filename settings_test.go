@@ -144,6 +144,27 @@ func TestSettingsNormalized(t *testing.T) {
 	}
 }
 
+// TestScheduleListModeDefaultAndNormalization checks that Dynamic is the
+// default schedule list mode and invalid values fall back to it.
+func TestScheduleListModeDefaultAndNormalization(t *testing.T) {
+	if got := defaultSettings().ScheduleListMode; got != ScheduleListDynamic {
+		t.Errorf("default ScheduleListMode = %q, want %q", got, ScheduleListDynamic)
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", ScheduleListDynamic},
+		{"bogus", ScheduleListDynamic},
+		{ScheduleListPersistent, ScheduleListPersistent},
+		{ScheduleListDynamic, ScheduleListDynamic},
+	} {
+		if got := (Settings{ScheduleListMode: tc.in}).normalized().ScheduleListMode; got != tc.want {
+			t.Errorf("normalized ScheduleListMode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // TestNormalizeRadio checks that a hand-edited or stale config cannot produce a
 // rigctld command line with an option hamlib would reject.
 func TestNormalizeRadio(t *testing.T) {

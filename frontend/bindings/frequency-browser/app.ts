@@ -71,6 +71,14 @@ export function GetRigctlVersion(): $CancellablePromise<string> {
 }
 
 /**
+ * GetScheduleListLayout returns the persisted schedule list column order and
+ * widths. It is empty until a Persistent layout has been saved.
+ */
+export function GetScheduleListLayout(): $CancellablePromise<$models.ScheduleListLayout> {
+    return $Call.ByID(3652017892);
+}
+
+/**
  * GetSerialPorts lists the serial devices on this machine for the Serial Port
  * dropdown. Every /dev entry is offered, including the phantom ttyS ports that
  * most PCs have: the dialog shows what the system exposes.
@@ -119,22 +127,6 @@ export function LoadAokiList(): $CancellablePromise<$models.CSVRow[] | null> {
 }
 
 /**
- * LoadColumnOrder returns the persisted column order as field names, or an
- * empty slice when none has been saved yet.
- */
-export function LoadColumnOrder(): $CancellablePromise<string[] | null> {
-    return $Call.ByID(2853189565);
-}
-
-/**
- * LoadColumnWidths returns the persisted per-column widths, keyed by column
- * field name. Returns an empty map when none have been saved yet.
- */
-export function LoadColumnWidths(): $CancellablePromise<{ [_ in string]?: number } | null> {
-    return $Call.ByID(2865142186);
-}
-
-/**
  * LoadEIBIList loads data from eibi-list.json if it exists
  */
 export function LoadEIBIList(): $CancellablePromise<$models.CSVRow[] | null> {
@@ -174,23 +166,6 @@ export function SaveAokiList(data: $models.CSVRow[] | null): $CancellablePromise
 }
 
 /**
- * SaveColumnOrder replaces the stored column order with the given field names
- * and persists them.
- */
-export function SaveColumnOrder(order: string[] | null): $CancellablePromise<void> {
-    return $Call.ByID(3370206258, order);
-}
-
-/**
- * SaveColumnWidths merges the given per-column widths into the stored
- * settings and persists them. Unlike SaveSettings it does not validate the
- * radio address, so resizing a column never trips the rigctld checks.
- */
-export function SaveColumnWidths(widths: { [_ in string]?: number } | null): $CancellablePromise<void> {
-    return $Call.ByID(2709123951, widths);
-}
-
-/**
  * SaveEIBIList saves data to eibi-list.json
  */
 export function SaveEIBIList(data: $models.CSVRow[] | null): $CancellablePromise<void> {
@@ -211,6 +186,14 @@ export function SaveFilterOptions(frequencyFilterMode: string, currentTimeFilter
  */
 export function SaveHfccList(data: $models.CSVRow[] | null): $CancellablePromise<void> {
     return $Call.ByID(124508864, data);
+}
+
+/**
+ * SaveScheduleListLayout records the schedule list column order and widths so
+ * a Persistent layout (and any reordering) survives a restart.
+ */
+export function SaveScheduleListLayout(layout: $models.ScheduleListLayout): $CancellablePromise<void> {
+    return $Call.ByID(4219789603, layout);
 }
 
 /**

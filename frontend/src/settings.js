@@ -13,6 +13,10 @@ import {
   GetRigctlVersion,
 } from "../bindings/frequency-browser/app";
 import { Events, Window } from "@wailsio/runtime";
+import {
+  DEFAULT_SCHEDULE_LIST_MODE,
+  normalizeScheduleListMode,
+} from "./schedulelist.js";
 
 const rigSelect = document.getElementById("rig");
 const serialPortSelect = document.getElementById("serial-port");
@@ -227,9 +231,17 @@ function refreshCatControl() {
 // settings (window geometry) are sent back unchanged.
 function collect() {
   const themeInput = document.querySelector('input[name="theme"]:checked');
+  const scheduleModeInput = document.querySelector(
+    'input[name="schedule-list-mode"]:checked',
+  );
   return {
     ...clean,
     theme: themeInput ? themeInput.value : "blue",
+    scheduleListMode: normalizeScheduleListMode(
+      scheduleModeInput
+        ? scheduleModeInput.value
+        : DEFAULT_SCHEDULE_LIST_MODE,
+    ),
     saveWindowPos: saveWindowPosInput.checked,
     restrictFrequency: restrictFrequencyInput.checked,
     rigModel: Number(rigSelect.value) || 0,
@@ -254,6 +266,7 @@ function isDirty() {
   const current = collect();
   return (
     current.theme !== clean.theme ||
+    current.scheduleListMode !== clean.scheduleListMode ||
     current.saveWindowPos !== clean.saveWindowPos ||
     current.restrictFrequency !== clean.restrictFrequency ||
     current.rigModel !== clean.rigModel ||
@@ -319,6 +332,7 @@ async function loadCurrent() {
     const settings = await GetSettings();
     clean = settings ?? {
       theme: "blue",
+      scheduleListMode: DEFAULT_SCHEDULE_LIST_MODE,
       saveWindowPos: false,
       restrictFrequency: false,
       rigModel: 0,
@@ -336,6 +350,12 @@ async function loadCurrent() {
       `input[name="theme"][value="${clean.theme}"]`,
     );
     if (themeInput) themeInput.checked = true;
+    const scheduleMode = normalizeScheduleListMode(clean.scheduleListMode);
+    clean = { ...clean, scheduleListMode: scheduleMode };
+    const scheduleModeInput = document.querySelector(
+      `input[name="schedule-list-mode"][value="${scheduleMode}"]`,
+    );
+    if (scheduleModeInput) scheduleModeInput.checked = true;
     saveWindowPosInput.checked = Boolean(clean.saveWindowPos);
     restrictFrequencyInput.checked = Boolean(clean.restrictFrequency);
 
@@ -385,6 +405,11 @@ document.querySelectorAll(".tab").forEach((tab) => {
 // Live preview removed: nothing takes effect until Save is pressed.
 // Every control just reports the unsaved state.
 document.querySelectorAll('input[name="theme"]').forEach((input) => {
+  input.addEventListener("change", () => {
+    reportState();
+  });
+});
+document.querySelectorAll('input[name="schedule-list-mode"]').forEach((input) => {
   input.addEventListener("change", () => {
     reportState();
   });

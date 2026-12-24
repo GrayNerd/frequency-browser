@@ -17,6 +17,7 @@ declare module "@wailsio/runtime" {
             "frequencyUpdate": number;
             "modeUpdate": string;
             "radioRestarted": boolean;
+            "scheduleListModeChanged": string;
             "settingsState": main$0.SettingsState;
             "themeChanged": string;
         }

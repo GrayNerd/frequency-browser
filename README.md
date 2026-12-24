@@ -16,7 +16,10 @@ selected frequency through `rigctld`.
 - Tune the radio from the grid, and read the current frequency/mode back from it.
 - Start, stop, and manage the `rigctld` daemon from the app, including rig model,
   serial port, baud rate, handshake, DTR/RTS, and polling interval settings.
-- Persist user settings, themes, window geometry, column widths/order, and filters.
+- Persist user settings, themes, window geometry, filters, and table layouts.
+- Switch the schedule grid between a Dynamic layout (columns fit the window and
+  are locked) and a Persistent layout (reorder/resize columns and remember the
+  layout and sort order across restarts).
 - Light and dark themes.
 - Run without a radio: imports and browsing work with no rigctld or hamlib present.
 
@@ -24,7 +27,7 @@ selected frequency through `rigctld`.
 
 - [Go](https://go.dev/) 1.25+ backend
 - [Wails v3](https://v3.wails.io/) (`v3.0.0-beta.20`) desktop shell
-- [Svelte](https://svelte.dev/) 4 + [Vite](https://vitejs.dev/) 5 frontend
+- [Svelte](https://svelte.dev/) 5 + [Vite](https://vitejs.dev/) 5 frontend
 - [Tabulator](https://tabulator.info/) grid
 - [Hamlib](https://hamlib.github.io/) `rigctl`/`rigctld` for radio control
 
@@ -107,7 +110,8 @@ data directory, resolved with
 
 | File | Purpose |
 | --- | --- |
-| `settings.config` | Theme, radio/serial settings, filters, window geometry, column layout |
+| `settings.config` | Theme, radio/serial settings, filters, schedule list mode, window geometry |
+| `ScheduleListLayout.json` | Schedule grid column order, widths, and sort order |
 | `eibi-list.json`, `hfcc-list.json`, `aoki-list.json` | Imported schedule rows |
 | `import-dates.json` | Last successful import date per source |
 | `eibi-reftables.json`, `hfcc-reftables.json` | Reference codes cached from imports |
@@ -123,6 +127,7 @@ resets the app to defaults on the next launch.
 | `main.go` | Wails app setup, main/settings/import windows, menu |
 | `about.go` | Embedded MIT licence, `LicenceInfo`, and the About window |
 | `settings.go` | Persisted settings model, defaults, load/save |
+| `schedulelistlayout.go`, `tablesort.go` | Schedule grid column layout and sorter persistence |
 | `shutdown.go` | Orderly shutdown and unsaved-settings prompt |
 | `hamlib.go`, `rigdaemon.go`, `rigmodels.go`, `rigrange.go` | rigctld connection, daemon management, rig discovery, tuning range |
 | `importaoki.go`, `importeibi.go`, `importhfcc.go` | Schedule download and parsing |

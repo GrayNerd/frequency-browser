@@ -133,6 +133,7 @@ func init() {
 	application.RegisterEvent[string]("themeChanged")
 	application.RegisterEvent[DaemonStatus]("daemonStatus")
 	application.RegisterEvent[bool]("radioRestarted")
+	application.RegisterEvent[string]("scheduleListModeChanged")
 }
 
 // App struct

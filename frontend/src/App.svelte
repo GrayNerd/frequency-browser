@@ -21,21 +21,48 @@
     SendCustomCommand,
     GetFrequencyRange,
     GetSettings,
-    SaveColumnWidths,
-    SaveColumnOrder,
+    GetScheduleListLayout,
+    SaveScheduleListLayout,
     SaveFilterOptions,
   } from "../bindings/frequency-browser/app";
+  import {
+    normalizeSorters,
+    captureSorters,
+    sortersEqual,
+    applyTableSorters,
+  } from "./tablesort.js";
+  import {
+    scheduleListMode,
+    loadScheduleListMode,
+    normalizeScheduleListMode,
+    setScheduleListMode,
+    SCHEDULE_LIST_DYNAMIC,
+    SCHEDULE_LIST_PERSISTENT,
+    DEFAULT_SCHEDULE_LIST_MODE,
+  } from "./schedulelist.js";
 
   // UI State and Components
   let table;
   let tableContainer;
   let tabulatorInitialized = false;
+  // Tabulator 6 delays building the table by a tick, and setData() before
+  // tableBuilt throws or corrupts the initial layout. Track the event and wait
+  // for it before touching the data.
+  let tableBuilt = false;
   let hasMounted = false;
 
-  // Column layout from the persisted settings, applied when Tabulator is
-  // constructed so restore does not race its initial fitColumns layout.
-  let initialColumnWidths = null;
-  let initialColumnOrder = null;
+  // Schedule list layout (order, widths and sort order) and layout mode. The
+  // order is used in both modes; widths are used in Persistent mode and
+  // ignored while Dynamic fits the table. Sorters persist in both modes.
+  let savedColumns = [];
+  let savedSorters = [];
+  let desiredMode = null;
+  let appliedMode = null;
+  let modeReady = false;
+  let reconciling = null;
+  let tableGeneration = 0;
+  let destroyed = false;
+  let saveChain = Promise.resolve();
 
   // Data State
   let allData = [];
@@ -294,6 +321,20 @@
     return filteredData;
   }
 
+  // Resolves once the current table has finished building; resolves
+  // immediately when it is already built.
+  function waitForTableBuilt() {
+    if (!table || tableBuilt) return Promise.resolve();
+    const target = table;
+    return new Promise((resolve) => {
+      const handler = () => {
+        target.off("tableBuilt", handler);
+        resolve();
+      };
+      target.on("tableBuilt", handler);
+    });
+  }
+
   // Re-applies the active filters to the grid.
   async function applyAllFilters() {
     console.log(
@@ -306,6 +347,13 @@
     if (!table) {
       console.warn("Table not initialized yet");
       return;
+    }
+
+    // Tabulator 6 builds asynchronously; wait for its tableBuilt event before
+    // calling setData(). Re-check `table` in case it was destroyed meanwhile.
+    if (!tableBuilt) {
+      await waitForTableBuilt();
+      if (!table) return;
     }
 
     const seq = ++filterSeq;
@@ -592,18 +640,26 @@
 
   function defaultTableColumns() {
     return [
-      { title: "kHz", field: "khz", headerFilter: "input", width: 60 },
+      {
+        title: "kHz",
+        field: "khz",
+        headerFilter: "input",
+        width: 60,
+        sorter: "number",
+      },
       {
         title: "Start",
         field: "startTime",
         headerFilter: "input",
         width: 75,
+        sorter: "number",
       },
       {
         title: "End",
         field: "endTime",
         headerFilter: "input",
         width: 75,
+        sorter: "number",
       },
       {
         title: "Days 1=Su",
@@ -660,72 +716,257 @@
     ];
   }
 
-  // Apply the saved order and widths to the column definitions before the
-  // table exists. Passing explicit widths here matters because Tabulator's
-  // fitColumns layout otherwise recalculates columns without a definition
-  // width on every layout refresh, discarding a restored user width.
-  function initialTableColumns() {
+  // The saved order is used in both modes; Persistent widths are explicit and
+  // stay fixed until the user resizes them.
+  function orderScheduleFields(columns) {
     const base = defaultTableColumns();
-    const byField = new Map(base.map((col) => [col.field, col]));
-    const ordered = [];
+    const known = new Set(base.map((column) => column.field));
     const seen = new Set();
-
-    if (Array.isArray(initialColumnOrder)) {
-      for (const field of initialColumnOrder) {
-        const col = byField.get(field);
-        if (col && !seen.has(field)) {
-          ordered.push(col);
-          seen.add(field);
-        }
-      }
+    const order = [];
+    for (const column of columns || []) {
+      const field = String(column?.field || "").trim();
+      if (!field || !known.has(field) || seen.has(field)) continue;
+      seen.add(field);
+      order.push(field);
     }
-    for (const col of base) {
-      if (!seen.has(col.field)) {
-        ordered.push(col);
-        seen.add(col.field);
-      }
+    for (const column of base) {
+      if (!seen.has(column.field)) order.push(column.field);
+    }
+    return order;
+  }
+
+  // Dynamic mode uses the base definitions so fitColumns distributes the
+  // width; Persistent clones them with explicit, resizable widths.
+  function buildScheduleColumns(mode, columns, fallbackWidths) {
+    const persistent = mode === SCHEDULE_LIST_PERSISTENT;
+    const base = defaultTableColumns();
+    const byField = new Map(base.map((column) => [column.field, column]));
+    const savedWidths = new Map();
+    for (const column of columns || []) {
+      const field = String(column?.field || "").trim();
+      const width = Number(column?.width) || 0;
+      if (field && width > 0) savedWidths.set(field, Math.round(width));
     }
 
-    return ordered.map((col) => {
-      const savedWidth = initialColumnWidths
-        ? initialColumnWidths[col.field]
-        : undefined;
-      if (typeof savedWidth === "number" && savedWidth > 0) {
-        const next = { ...col, width: savedWidth };
-        // Keep the user's exact width; fitColumns would otherwise shrink a
-        // flexible column to fill the container.
-        delete next.widthShrink;
-        delete next.widthGrow;
-        return next;
-      }
-      return col;
+    return orderScheduleFields(columns).map((field) => {
+      const baseDefinition = byField.get(field);
+      const definition = { ...baseDefinition };
+      if (!persistent) return definition;
+
+      delete definition.widthGrow;
+      delete definition.widthShrink;
+      delete definition.maxWidth;
+      definition.resizable = true;
+      // A saved Persistent width should not be capped by Dynamic's maxWidth.
+      const fallback = Math.round(Number(fallbackWidths?.[field]) || 0);
+      const width =
+        savedWidths.get(field) ||
+        fallback ||
+        baseDefinition.width ||
+        baseDefinition.minWidth ||
+        80;
+      definition.width = Math.max(baseDefinition.minWidth || 40, width);
+      return definition;
     });
   }
 
-  function initTabulator(data) {
-    console.log("Initializing Tabulator with data:", data.length, "records");
-    if (tabulatorInitialized && table) {
-      // Re-applying the filters is the caller's job; doing it here as well
-      // would race the setData() above.
-      table.setData(data);
+  function captureScheduleWidths(tabulator) {
+    const widths = {};
+    const known = new Set(defaultTableColumns().map((column) => column.field));
+    if (!tabulator) return widths;
+    for (const column of tabulator.getColumns()) {
+      const field = column.getField();
+      if (!known.has(field)) continue;
+      const width = Math.round(Number(column.getWidth()) || 0);
+      if (width > 0) widths[field] = width;
+    }
+    return widths;
+  }
+
+  function captureScheduleLayout(tabulator) {
+    const layout = { columns: [] };
+    const known = new Set(defaultTableColumns().map((column) => column.field));
+    if (!tabulator) return layout;
+    for (const column of tabulator.getColumns()) {
+      const field = column.getField();
+      if (!known.has(field)) continue;
+      const width = Math.round(Number(column.getWidth()) || 0);
+      layout.columns.push({ field, width: width > 0 ? width : 0 });
+    }
+    return layout;
+  }
+
+  function persistScheduleColumns(columns, sorters = savedSorters) {
+    const known = new Set(defaultTableColumns().map((column) => column.field));
+    const snapshot = (columns || [])
+      .filter((column) => known.has(column.field))
+      .map((column) => ({
+        field: column.field,
+        width: Math.max(0, Math.round(Number(column.width) || 0)),
+      }));
+    const sorterSnapshot = normalizeSorters(sorters);
+    savedColumns = snapshot;
+    savedSorters = sorterSnapshot;
+    saveChain = saveChain.then(async () => {
+      try {
+        await SaveScheduleListLayout({
+          columns: snapshot,
+          sorters: sorterSnapshot,
+        });
+      } catch (err) {
+        console.error("Could not save schedule list layout:", err);
+      }
+    });
+    return saveChain;
+  }
+
+  function persistScheduleSorters(sorters) {
+    const snapshot = normalizeSorters(sorters);
+    if (sortersEqual(savedSorters, snapshot)) return saveChain;
+    return persistScheduleColumns(savedColumns, snapshot);
+  }
+
+  function handlePersistentLayoutChange(tabulator) {
+    if (
+      destroyed ||
+      table !== tabulator ||
+      desiredMode !== SCHEDULE_LIST_PERSISTENT
+    ) {
       return;
+    }
+    const layout = captureScheduleLayout(tabulator);
+    persistScheduleColumns(layout.columns);
+  }
+
+  function requestReconcile() {
+    if (reconciling) return reconciling;
+    let failed = false;
+    reconciling = reconcileModes()
+      .catch((err) => {
+        failed = true;
+        console.error("Could not switch schedule list mode:", err);
+      })
+      .finally(() => {
+        reconciling = null;
+        // If the mode changed while the previous reconciliation was
+        // finishing, the reactive trigger may have joined that run. Start
+        // another so the table always ends up in the latest mode.
+        if (
+          !failed &&
+          !destroyed &&
+          modeReady &&
+          desiredMode &&
+          appliedMode !== desiredMode
+        ) {
+          requestReconcile();
+        }
+      });
+    return reconciling;
+  }
+
+  async function reconcileModes() {
+    while (
+      !destroyed &&
+      modeReady &&
+      desiredMode &&
+      appliedMode !== desiredMode
+    ) {
+      const next = desiredMode;
+      let fallbackWidths = null;
+
+      if (appliedMode === SCHEDULE_LIST_PERSISTENT && table) {
+        // Leaving Persistent mode keeps the field order and records the
+        // current Persistent widths for a later return to Persistent mode.
+        const layout = captureScheduleLayout(table);
+        persistScheduleColumns(layout.columns);
+      } else if (
+        appliedMode === SCHEDULE_LIST_DYNAMIC &&
+        next === SCHEDULE_LIST_PERSISTENT &&
+        table
+      ) {
+        // Starting Persistent mode from Dynamic keeps the current widths as
+        // the initial widths for columns without a saved Persistent width.
+        fallbackWidths = captureScheduleWidths(table);
+      }
+
+      const rows = computeFilteredRows();
+      const built = await buildTable(next, rows, fallbackWidths);
+      if (!built) break;
+
+      appliedMode = next;
+      lastFilteredRows = rows;
+      if (next === SCHEDULE_LIST_PERSISTENT) {
+        // Ensure the initial Persistent layout (and any newly added columns)
+        // is stored so it survives a restart.
+        const layout = captureScheduleLayout(built);
+        persistScheduleColumns(layout.columns);
+      }
+    }
+  }
+
+  async function handleRowClick(e, row) {
+    const rowData = row.getData();
+    const khz = parseFloat(rowData.khz);
+    if (isNaN(khz)) {
+      showError("Invalid frequency in row: " + rowData.khz);
+      return;
+    }
+    // Anchor the view on this row immediately, even if tuning later fails,
+    // so a rejected frequency doesn't throw the user back to the top.
+    pinnedKhz = khz;
+    try {
+      // Tune the radio to the frequency in the clicked row's kHz column
+      await SetFrequency(khz);
+      // Re-read the frequency from the radio so the display reflects
+      // what the rig actually accepted, not just what we asked for
+      const actual = await GetCurrentFrequency();
+      frequency = typeof actual === "string" ? parseFloat(actual) : actual;
+      statusMessage = "Radio tuned to " + formatFrequency(frequency) + " kHz";
+      errorMessage = "";
+    } catch (err) {
+      console.error("Set frequency error:", err);
+      showError("Failed to set frequency: " + (err.message || String(err)));
+    }
+    // Re-apply the filters right away instead of waiting for the reactive
+    // trigger: when tuning failed the radio frequency did not change, so
+    // nothing else would refresh the pinned-row highlight. When tuning
+    // succeeded the trigger fires as well; applyAllFilters() deduplicates.
+    applyAllFilters();
+  }
+
+  async function buildTable(mode, rows, fallbackWidths) {
+    const generation = ++tableGeneration;
+    let restoringSort = true;
+
+    if (table) {
+      tableBuilt = false;
+      try {
+        table.destroy();
+      } catch (err) {
+        console.error("Error destroying previous schedule table:", err);
+      }
+      table = null;
+      tabulatorInitialized = false;
     }
 
     if (!tableContainer) {
       console.error("Table container not found!");
-      return;
+      return null;
     }
 
-    table = new Tabulator(tableContainer, {
-      data: data,
+    const persistent = mode === SCHEDULE_LIST_PERSISTENT;
+    const tabulator = new Tabulator(tableContainer, {
+      data: rows,
       layout: "fitColumns",
       // Hide columns instead of wrapping row content when the window is too
-      // narrow ("collapse" mode puts cell content into a wrapped row).
-      responsiveLayout: true,
-      // Let the user drag column headers to reorder them; the new order is
-      // saved and restored across sessions.
-      movableColumns: true,
+      // narrow. Persistent mode keeps the user's explicit widths instead.
+      responsiveLayout: persistent ? false : "hide",
+      // Only Persistent mode lets the user drag columns into a new order.
+      movableColumns: persistent,
       height: "100%",
+      columnDefaults: {
+        resizable: false,
+      },
       // Applied on every row render, so the pinned-row highlight survives the
       // full row rebuild that setData() performs when filters are re-applied.
       rowFormatter: (row) => {
@@ -734,74 +975,80 @@
           pinnedKhz !== null && parseFloat(row.getData().khz) === pinnedKhz;
         el.classList.toggle("row-pinned", isPinned);
       },
-      columns: initialTableColumns(),
+      columns: buildScheduleColumns(mode, savedColumns, fallbackWidths),
     });
 
-    // Persist column widths whenever the user resizes a column, so the layout
-    // survives between sessions and later fitColumns refreshes keep it.
-    table.on("columnResized", async (column) => {
-      try {
-        const widths = {};
-        for (const col of table.getColumns()) {
-          const field = col.getField();
-          if (field) {
-            const width = col.getWidth();
-            widths[field] = width;
-            const definition = col.getDefinition();
-            definition.width = width;
-            delete definition.widthShrink;
-            delete definition.widthGrow;
-          }
-        }
-        await SaveColumnWidths(widths);
-      } catch (err) {
-        console.warn("Could not save column widths:", err);
-      }
+    table = tabulator;
+    tableBuilt = false;
+    tabulatorInitialized = true;
+
+    let resolveBuilt;
+    const built = new Promise((resolve) => {
+      resolveBuilt = resolve;
     });
 
-    // Persist column order whenever the user drags a column to reorder it.
-    table.on("columnMoved", async (column, columns) => {
-      try {
-        const order = table.getColumns().map((col) => col.getField());
-        await SaveColumnOrder(order);
-      } catch (err) {
-        console.warn("Could not save column order:", err);
-      }
+    // Tabulator 6 fires tableBuilt once the initial data has loaded and the
+    // table is safe to drive. Filters requested during construction wait on
+    // this event before calling setData().
+    tabulator.on("tableBuilt", () => {
+      if (table === tabulator) tableBuilt = true;
+      resolveBuilt();
     });
-
+    tabulator.on("columnMoved", () => {
+      handlePersistentLayoutChange(tabulator);
+    });
+    tabulator.on("columnResized", () => {
+      handlePersistentLayoutChange(tabulator);
+    });
+    tabulator.on("dataSorted", () => {
+      if (restoringSort || destroyed || table !== tabulator) return;
+      persistScheduleSorters(captureSorters(tabulator));
+    });
     // Tabulator 5.x removed option-based event callbacks (rowClick: fn is
     // silently ignored). Events must be subscribed with table.on().
-    table.on("rowClick", async (e, row) => {
-      const rowData = row.getData();
-      const khz = parseFloat(rowData.khz);
-      if (isNaN(khz)) {
-        showError("Invalid frequency in row: " + rowData.khz);
-        return;
-      }
-      // Anchor the view on this row immediately, even if tuning later fails,
-      // so a rejected frequency doesn't throw the user back to the top.
-      pinnedKhz = khz;
-      try {
-        // Tune the radio to the frequency in the clicked row's kHz column
-        await SetFrequency(khz);
-        // Re-read the frequency from the radio so the display reflects
-        // what the rig actually accepted, not just what we asked for
-        const actual = await GetCurrentFrequency();
-        frequency = typeof actual === "string" ? parseFloat(actual) : actual;
-        statusMessage = "Radio tuned to " + formatFrequency(frequency) + " kHz";
-        errorMessage = "";
-      } catch (err) {
-        console.error("Set frequency error:", err);
-        showError("Failed to set frequency: " + (err.message || String(err)));
-      }
-      // Re-apply the filters right away instead of waiting for the reactive
-      // trigger: when tuning failed the radio frequency did not change, so
-      // nothing else would refresh the pinned-row highlight. When tuning
-      // succeeded the trigger fires as well; applyAllFilters() deduplicates.
-      applyAllFilters();
-    });
+    tabulator.on("rowClick", handleRowClick);
 
-    tabulatorInitialized = true;
+    await built;
+    if (destroyed || generation !== tableGeneration || table !== tabulator) {
+      try {
+        tabulator.destroy();
+      } catch (err) {
+        console.error("Error discarding stale schedule table:", err);
+      }
+      return null;
+    }
+
+    applyTableSorters(tabulator, savedSorters);
+    restoringSort = false;
+    return tabulator;
+  }
+
+  async function initTabulator(data) {
+    console.log("Initializing Tabulator with data:", data.length, "records");
+    if (tabulatorInitialized && table) {
+      // Re-applying the filters is the caller's job; doing it here as well
+      // would race the setData() above. Tabulator 6 may still be building, so
+      // defer setData() until tableBuilt fires.
+      waitForTableBuilt().then(() => {
+        if (table) table.setData(data);
+      });
+      return;
+    }
+
+    const mode = normalizeScheduleListMode(desiredMode);
+    desiredMode = mode;
+    const built = await buildTable(mode, data, null);
+    if (!built) return;
+    appliedMode = mode;
+    if (mode === SCHEDULE_LIST_PERSISTENT) {
+      // Ensure the initial Persistent layout is stored so it survives a
+      // restart.
+      const layout = captureScheduleLayout(built);
+      persistScheduleColumns(layout.columns);
+    }
+    if (!destroyed && desiredMode !== appliedMode) {
+      requestReconcile();
+    }
   }
 
   function handleResize() {
@@ -926,12 +1173,29 @@
               currentTimeFilter = settings.currentTimeFilter;
             }
             restrictFrequency = settings.restrictFrequency ?? false;
-            initialColumnWidths = settings.columnWidths ?? null;
-            initialColumnOrder = settings.columnOrder ?? null;
           }
         } catch (themeErr) {
           console.warn("Could not load theme:", themeErr);
         }
+
+        // Load the persisted schedule layout and column mode before the grid
+        // is built so the first render already uses the saved layout.
+        try {
+          const layout = await GetScheduleListLayout();
+          savedColumns = Array.isArray(layout?.columns)
+            ? layout.columns.map((column) => ({
+                field: String(column?.field || "").trim(),
+                width: Math.max(0, Math.round(Number(column?.width) || 0)),
+              }))
+            : [];
+          savedSorters = normalizeSorters(layout?.sorters);
+        } catch (layoutErr) {
+          console.warn("Could not load schedule list layout:", layoutErr);
+          savedColumns = [];
+          savedSorters = [];
+        }
+        desiredMode = normalizeScheduleListMode(await loadScheduleListMode());
+        modeReady = true;
         // Seed a persisted manual session immediately so the input is usable
         // while the radio probes run. After the radio frequency arrives, update
         // that seed only if the user has not already typed something.
@@ -1011,6 +1275,13 @@
       restrictFrequency = ev.data;
     });
 
+    const unsubScheduleListMode = Events.On(
+      "scheduleListModeChanged",
+      (ev) => {
+        setScheduleListMode(ev.data);
+      },
+    );
+
     // The Settings window restarted the rigctld daemon with new options (a
     // different rig, serial parameters or polling interval), so re-read the
     // rig: its frequency, mode and tuning range may all have changed.
@@ -1024,6 +1295,8 @@
     window.addEventListener("resize", handleResize);
 
     return () => {
+      destroyed = true;
+      tableGeneration++;
       clearInterval(timeInterval);
       window.removeEventListener("resize", handleResize);
       unsubFrequency();
@@ -1032,11 +1305,13 @@
       unsubTheme();
       unsubRestrict();
       unsubRadio();
+      unsubScheduleListMode();
       clearManualInputDebounce();
       if (table) {
         table.destroy();
         table = null;
         tabulatorInitialized = false;
+        tableBuilt = false;
       }
     };
   });
@@ -1256,6 +1531,16 @@
   // trigger below from re-filtering the grid once per second.
   $: currentMinute = currentUTCTime.substring(0, 3);
 
+  // Follow Settings changes to the schedule list mode without a restart.
+  $: if (
+    modeReady &&
+    !destroyed &&
+    $scheduleListMode !== desiredMode
+  ) {
+    desiredMode = normalizeScheduleListMode($scheduleListMode);
+    if (appliedMode) requestReconcile();
+  }
+
   // The single reactive trigger for re-filtering the grid. Every input the
   // filters read is referenced in the block so Svelte re-runs it when that
   // input changes; redundant firings (several inputs changing at once) are
@@ -1301,8 +1586,8 @@
             maxlength="10"
             bind:this={manualFrequencyInput}
             value={editableFrequency}
-            on:input={handleManualInput}
-            on:keydown={handleManualKeypress}
+            oninput={handleManualInput}
+            onkeydown={handleManualKeypress}
           />
         {/if}
       </div>
@@ -1314,7 +1599,7 @@
               name="frequencyFilter"
               value="exact"
               checked={frequencyFilterMode === "exact"}
-              on:change={() => handleFrequencyFilterChange("exact")}
+              onchange={() => handleFrequencyFilterChange("exact")}
             />
             <span>Exact</span>
           </label>
@@ -1324,7 +1609,7 @@
               name="frequencyFilter"
               value="near"
               checked={frequencyFilterMode === "near"}
-              on:change={() => handleFrequencyFilterChange("near")}
+              onchange={() => handleFrequencyFilterChange("near")}
             />
             <span>Near</span>
           </label>
@@ -1334,7 +1619,7 @@
               name="frequencyFilter"
               value="all"
               checked={frequencyFilterMode === "all"}
-              on:change={() => handleFrequencyFilterChange("all")}
+              onchange={() => handleFrequencyFilterChange("all")}
             />
             <span>All</span>
           </label>
@@ -1344,7 +1629,7 @@
               name="frequencyFilter"
               value="manual"
               checked={frequencyFilterMode === "manual"}
-              on:change={() => handleFrequencyFilterChange("manual")}
+              onchange={() => handleFrequencyFilterChange("manual")}
             />
             <span>Manual</span>
           </label>
@@ -1371,8 +1656,8 @@
             class="manual-time-input"
             maxlength="4"
             value={manualTimeInput}
-            on:input={handleManualTimeInput}
-            on:keydown={handleManualTimeKeypress}
+            oninput={handleManualTimeInput}
+            onkeydown={handleManualTimeKeypress}
           />
         {/if}
       </div>
@@ -1383,7 +1668,7 @@
             name="timeFilter"
             value="now"
             checked={currentTimeFilter === "now"}
-            on:change={handleTimeFilterChange}
+            onchange={handleTimeFilterChange}
           />
           <span>Now</span>
         </label>
@@ -1393,7 +1678,7 @@
             name="timeFilter"
             value="soon"
             checked={currentTimeFilter === "soon"}
-            on:change={handleTimeFilterChange}
+            onchange={handleTimeFilterChange}
           />
           <span>Soon</span>
         </label>
@@ -1403,7 +1688,7 @@
             name="timeFilter"
             value="all"
             checked={currentTimeFilter === "all"}
-            on:change={handleTimeFilterChange}
+            onchange={handleTimeFilterChange}
           />
           <span>All</span>
         </label>
@@ -1413,7 +1698,7 @@
             name="timeFilter"
             value="manual"
             checked={currentTimeFilter === "manual"}
-            on:change={handleTimeFilterChange}
+            onchange={handleTimeFilterChange}
           />
           <span>Manual</span>
         </label>

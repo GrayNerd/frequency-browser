@@ -25,6 +25,14 @@ const (
 	ThemeLight = "light"
 )
 
+// Schedule list layout modes accepted by Settings.ScheduleListMode. Dynamic
+// fits the columns to the table width and locks them; Persistent lets the user
+// drag and resize columns and remembers the layout.
+const (
+	ScheduleListDynamic    = "dynamic"
+	ScheduleListPersistent = "persistent"
+)
+
 // Defaults for settings the config file may not specify: the values that
 // were previously hardcoded in main.go.
 const (
@@ -115,14 +123,10 @@ type Settings struct {
 	// "all", or "manual".
 	CurrentTimeFilter string `json:"currentTimeFilter"`
 
-	// ColumnWidths records the user-adjusted width of each Tabulator column,
-	// keyed by the column's field name. Persisted so the grid keeps its layout
-	// between sessions.
-	ColumnWidths map[string]int `json:"columnWidths"`
-
-	// ColumnOrder records the user-adjusted order of the Tabulator columns,
-	// as field names. Persisted so the grid keeps its layout between sessions.
-	ColumnOrder []string `json:"columnOrder"`
+	// ScheduleListMode controls the schedule list table: "dynamic" fits the
+	// columns to the table width and locks them (the default); "persistent"
+	// lets the user reorder and resize columns and keeps that layout.
+	ScheduleListMode string `json:"scheduleListMode"`
 }
 
 // defaultSettings returns the settings used on first run and as the fallback
@@ -146,6 +150,7 @@ func defaultSettings() Settings {
 		// First-run defaults: near the tuned frequency, and "now" for time.
 		FrequencyFilterMode: defaultFrequencyFilterMode,
 		CurrentTimeFilter:   defaultCurrentTimeFilter,
+		ScheduleListMode:    ScheduleListDynamic,
 	}
 }
 
@@ -186,6 +191,9 @@ func (s Settings) normalized() Settings {
 	if s.CurrentTimeFilter != "now" && s.CurrentTimeFilter != "soon" &&
 		s.CurrentTimeFilter != "all" && s.CurrentTimeFilter != "manual" {
 		s.CurrentTimeFilter = defaultCurrentTimeFilter
+	}
+	if s.ScheduleListMode != ScheduleListDynamic && s.ScheduleListMode != ScheduleListPersistent {
+		s.ScheduleListMode = ScheduleListDynamic
 	}
 	if s.WindowWidth <= 0 {
 		s.WindowWidth = defaultWindowWidth
@@ -294,6 +302,7 @@ func loadSettings() Settings {
 		log.Printf("Settings: could not parse %s: %v", path, err)
 		return defaultSettings()
 	}
+	migrateLegacyScheduleListLayout(data)
 	return loaded.normalized()
 }
 
@@ -324,67 +333,6 @@ func saveSettings(s Settings) error {
 		return fmt.Errorf("could not save settings: %w", err)
 	}
 	return nil
-}
-
-// LoadColumnWidths returns the persisted per-column widths, keyed by column
-// field name. Returns an empty map when none have been saved yet.
-func (a *App) LoadColumnWidths() (map[string]int, error) {
-	a.settingsMu.Lock()
-	defer a.settingsMu.Unlock()
-	widths := a.settings.ColumnWidths
-	if widths == nil {
-		widths = make(map[string]int)
-	}
-	// Return a copy so the caller can't mutate our internal state.
-	out := make(map[string]int, len(widths))
-	for k, v := range widths {
-		out[k] = v
-	}
-	return out, nil
-}
-
-// SaveColumnWidths merges the given per-column widths into the stored
-// settings and persists them. Unlike SaveSettings it does not validate the
-// radio address, so resizing a column never trips the rigctld checks.
-func (a *App) SaveColumnWidths(widths map[string]int) error {
-	a.settingsMu.Lock()
-	if a.settings.ColumnWidths == nil {
-		a.settings.ColumnWidths = make(map[string]int, len(widths))
-	}
-	for k, v := range widths {
-		a.settings.ColumnWidths[k] = v
-	}
-	s := a.settings
-	a.settingsMu.Unlock()
-
-	return saveSettings(s)
-}
-
-// LoadColumnOrder returns the persisted column order as field names, or an
-// empty slice when none has been saved yet.
-func (a *App) LoadColumnOrder() ([]string, error) {
-	a.settingsMu.Lock()
-	defer a.settingsMu.Unlock()
-	order := a.settings.ColumnOrder
-	if order == nil {
-		order = make([]string, 0)
-	}
-	out := make([]string, len(order))
-	copy(out, order)
-	return out, nil
-}
-
-// SaveColumnOrder replaces the stored column order with the given field names
-// and persists them.
-func (a *App) SaveColumnOrder(order []string) error {
-	a.settingsMu.Lock()
-	out := make([]string, len(order))
-	copy(out, order)
-	a.settings.ColumnOrder = out
-	s := a.settings
-	a.settingsMu.Unlock()
-
-	return saveSettings(s)
 }
 
 // SaveFilterOptions persists the frequency and time filter modes so they
@@ -507,6 +455,11 @@ func (a *App) SaveSettings(s Settings) error {
 	// grid can re-filter without waiting for a restart.
 	if previous.RestrictFrequency != s.RestrictFrequency {
 		emitEvent("restrictFrequencyChanged", s.RestrictFrequency)
+	}
+	if previous.ScheduleListMode != s.ScheduleListMode {
+		// Tell the open main window to switch the schedule list between the
+		// dynamic and persistent column layouts immediately.
+		emitEvent("scheduleListModeChanged", s.ScheduleListMode)
 	}
 	return nil
 }

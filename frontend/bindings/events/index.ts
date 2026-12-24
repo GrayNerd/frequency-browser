@@ -34,6 +34,11 @@ export const ModeUpdate = "modeUpdate";
 export const RadioRestarted = "radioRestarted";
 
 /**
+ * Name of the custom event "scheduleListModeChanged".
+ */
+export const ScheduleListModeChanged = "scheduleListModeChanged";
+
+/**
  * Name of the custom event "settingsState".
  */
 export const SettingsState = "settingsState";
