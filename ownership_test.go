@@ -73,9 +73,18 @@ func TestExternalDaemonIsAdoptedNotOwned(t *testing.T) {
 		t.Fatal("ServiceShutdown killed a daemon this app did not start")
 	}
 
-	// Saving new radio settings must not kill it either.
+	// Saving new radio settings must not kill it either. The model must be one
+	// whose backend needs no serial port: restartDaemon validates the settings
+	// before deciding anything, and hamlib reports model 1 (Dummy) as
+	// "Port type: None", while a serial rig such as the IC-7610 (3078) is
+	// correctly rejected for having no device chosen.
 	saved := a.currentSettings()
-	saved.RigModel = 3078
+	saved.RigModel = 1
+	saved.SerialPort = ""
+	if portType, known := rigPortType(saved.RigModel); known && portType != "None" {
+		t.Fatalf("model %d reports Port type %q; pick one that needs no serial port",
+			saved.RigModel, portType)
+	}
 	if err := a.restartDaemon(saved); err != nil {
 		t.Fatalf("restartDaemon: %v", err)
 	}

@@ -384,7 +384,10 @@ func TestE2EIC7610DaemonLifecycle(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	// dump_state is a long reply and rigctld may still be probing the rig, so
+	// allow more than the daemon's own readiness budget: 3s was tight enough
+	// that the whole suite running at once could trip it.
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
 	if _, err := conn.Write([]byte("\\dump_state\n")); err != nil {
 		t.Fatalf("write dump_state: %v", err)
 	}

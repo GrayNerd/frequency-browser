@@ -1,9 +1,9 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"log"
-	"embed"
 	"strings"
 )
 
@@ -16,8 +16,6 @@ func init() {
 	// Load country mappings from JSON file on startup
 	loadCountryMap("countries.json")
 }
-
-
 
 func loadCountryMap(filename string) {
 	file, err := countriesJSON.ReadFile(filename)
@@ -34,7 +32,7 @@ func loadCountryMap(filename string) {
 		}
 		return
 	}
-	
+
 	err = json.Unmarshal(file, &ITUCountryMap)
 	if err != nil {
 		log.Printf("Warning: Could not parse country map from %s: %v", filename, err)
@@ -57,18 +55,18 @@ func GetCountryName(ituCode string) string {
 	if ituCode == "" {
 		return ""
 	}
-	
+
 	// fmt.Printf("ituCode: ***%s***\n", ituCode)
 	// Convert to uppercase for case-insensitive lookup
 	code := strings.TrimSpace(strings.ToUpper(ituCode))
 	// if len(ituCode) == 1 { // Most codes are 3-4 characters
 	// 	fmt.Printf("ituCode: %s\n", ituCode)
 	// }
-	
+
 	if country, exists := ITUCountryMap[code]; exists {
 		return country
 	}
-	
+
 	// Return original code if not found
 
 	return ituCode

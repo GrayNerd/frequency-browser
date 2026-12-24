@@ -8,12 +8,12 @@ func ConvertDays(input string) string {
 	// Map day abbreviations to their digit positions (Sunday-based)
 	dayToDigit := map[string]int{
 		"su": 1, "sun": 1, "sunday": 1, "1": 1,
-		"mo": 2, "mon": 2, "monday": 2, "2":2,
-		"tu": 3, "tue": 3, "tuesday": 3,"3": 3,
-		"we": 4, "wed": 4, "wednesday": 4,"4": 4,
-		"th": 5, "thu": 5, "thursday": 5,"5": 5,
-		"fr": 6, "fri": 6, "friday": 6,"6": 6,
-		"sa": 7, "sat": 7, "saturday": 7,"7": 7,	
+		"mo": 2, "mon": 2, "monday": 2, "2": 2,
+		"tu": 3, "tue": 3, "tuesday": 3, "3": 3,
+		"we": 4, "wed": 4, "wednesday": 4, "4": 4,
+		"th": 5, "thu": 5, "thursday": 5, "5": 5,
+		"fr": 6, "fri": 6, "friday": 6, "6": 6,
+		"sa": 7, "sat": 7, "saturday": 7, "7": 7,
 	}
 
 	input = strings.ToLower(strings.TrimSpace(input))
@@ -131,7 +131,7 @@ func handleRange(input string, result []rune, dayToDigit map[string]int) bool {
 func handleCommaSeparated(input string, result []rune, dayToDigit map[string]int) bool {
 	days := strings.Split(input, ",")
 	matchedAny := false
-	
+
 	for _, day := range days {
 		day = strings.TrimSpace(day)
 		if digit, ok := dayToDigit[day]; ok {
@@ -139,7 +139,7 @@ func handleCommaSeparated(input string, result []rune, dayToDigit map[string]int
 			matchedAny = true
 		}
 	}
-	
+
 	return matchedAny
 }
 
@@ -170,4 +170,3 @@ func isAllDigits(s string) bool {
 	}
 	return true
 }
-

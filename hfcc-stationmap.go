@@ -1,10 +1,10 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"fmt"
 	"log"
-	"embed"
 	"strings"
 )
 
@@ -19,32 +19,33 @@ func init() {
 var hfccStationJSON embed.FS
 
 func loadHfccStationMap(filename string) {
-    file, err := hfccStationJSON.ReadFile(filename)
-    if err != nil {
-        return
-    }
+	file, err := hfccStationJSON.ReadFile(filename)
+	if err != nil {
+		return
+	}
 
-    // Define a struct to match the JSON array elements
-    type Station struct {
-        Code           string `json:"code"`
-        BroadcasterName string `json:"broadcaster_name"`
-    }
-    
-    var stations []Station
-    err = json.Unmarshal(file, &stations)
-    if err != nil {
-        log.Printf("Warning: Could not parse hfcc station map from %s: %v", filename, err)
-        return
-    }
+	// Define a struct to match the JSON array elements
+	type Station struct {
+		Code            string `json:"code"`
+		BroadcasterName string `json:"broadcaster_name"`
+	}
 
-    // Convert the array to a map
-    HfccStationMap = make(map[string]string)
-    for _, station := range stations {
-        HfccStationMap[strings.ToUpper(station.Code)] = station.BroadcasterName
-    }
-    
-    fmt.Printf("Loaded %d station mappings\n", len(HfccStationMap))
+	var stations []Station
+	err = json.Unmarshal(file, &stations)
+	if err != nil {
+		log.Printf("Warning: Could not parse hfcc station map from %s: %v", filename, err)
+		return
+	}
+
+	// Convert the array to a map
+	HfccStationMap = make(map[string]string)
+	for _, station := range stations {
+		HfccStationMap[strings.ToUpper(station.Code)] = station.BroadcasterName
+	}
+
+	fmt.Printf("Loaded %d station mappings\n", len(HfccStationMap))
 }
+
 // GetHfccStationName returns the broadcaster name for a given station code
 func GetHfccStationName(stationCode string) string {
 	code := strings.TrimSpace(strings.ToUpper(stationCode))
@@ -54,5 +55,5 @@ func GetHfccStationName(stationCode string) string {
 	if exists {
 		return stationName
 	}
-	return stationCode+" Unknown"
+	return stationCode + " Unknown"
 }

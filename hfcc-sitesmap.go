@@ -1,9 +1,9 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"log"
-	"embed"
 	"strings"
 	"sync"
 )
@@ -24,7 +24,6 @@ var (
 func init() {
 	loadHfccSiteMap("hfcc-sites.json")
 }
-
 
 //go:embed hfcc-sites.json
 var hfccSitesJSON embed.FS

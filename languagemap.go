@@ -1,9 +1,9 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"log"
-	"embed"
 	"strings"
 )
 
@@ -33,7 +33,7 @@ func loadLanguageMap(filename string) {
 		}
 		return
 	}
-	
+
 	err = json.Unmarshal(file, &LanguageMap)
 	if err != nil {
 		log.Printf("Warning: Could not parse language map from %s: %v", filename, err)
@@ -57,31 +57,31 @@ func getLanguageName(langCode string) string {
 	if langCode == "" {
 		return ""
 	}
-    
-    // Split by comma to handle multiple languages
-    codes := strings.Split(langCode, ",")
-    var languageNames []string
-    
-    for _, code := range codes {
-        // Remove anything in parentheses and trim spaces
-        cleanCode := strings.TrimSpace(code)
-        if idx := strings.Index(cleanCode, "("); idx != -1 {
-            cleanCode = strings.TrimSpace(cleanCode[:idx])
-        }
-        
-        // Convert to uppercase for case-insensitive lookup
-        upperCode := strings.ToUpper(cleanCode)
-        
+
+	// Split by comma to handle multiple languages
+	codes := strings.Split(langCode, ",")
+	var languageNames []string
+
+	for _, code := range codes {
+		// Remove anything in parentheses and trim spaces
+		cleanCode := strings.TrimSpace(code)
+		if idx := strings.Index(cleanCode, "("); idx != -1 {
+			cleanCode = strings.TrimSpace(cleanCode[:idx])
+		}
+
+		// Convert to uppercase for case-insensitive lookup
+		upperCode := strings.ToUpper(cleanCode)
+
 		// fmt.Printf("upperCode: %s\n", upperCode)
-        if language, exists := LanguageMap[upperCode]; exists {
+		if language, exists := LanguageMap[upperCode]; exists {
 			// fmt.Printf("language: %s exists\n", language)
-            languageNames = append(languageNames, language)
-        } else {
-            // Return original code if not found
-            languageNames = append(languageNames, cleanCode)
-        }
-    }
-    
-    // Join multiple languages with comma and space
-    return strings.Join(languageNames, ", ")
+			languageNames = append(languageNames, language)
+		} else {
+			// Return original code if not found
+			languageNames = append(languageNames, cleanCode)
+		}
+	}
+
+	// Join multiple languages with comma and space
+	return strings.Join(languageNames, ", ")
 }
