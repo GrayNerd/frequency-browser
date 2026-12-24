@@ -113,7 +113,7 @@ func TestAppVersionMatchesPackagingMetadata(t *testing.T) {
 
 // A prerelease version must not leak into the Windows version resources: the
 // Win32 fixed file version, the assemblyIdentity and NSIS's VIProductVersion all
-// require digits only, and makensis aborts on "0.1.1-alpha.0".
+// require digits only, and makensis aborts on "v0.1.0-alpha.0".
 func TestWindowsVersionResourcesAreNumeric(t *testing.T) {
 	if !strings.Contains(appVersion, "-") {
 		t.Skipf("appVersion %q has no prerelease suffix to check", appVersion)
@@ -124,7 +124,7 @@ func TestWindowsVersionResourcesAreNumeric(t *testing.T) {
 		"wails.exe.manifest":           filepath.Join("build", "windows", "wails.exe.manifest"),
 		"windows/nsis/wails_tools.nsh": filepath.Join("build", "windows", "nsis", "wails_tools.nsh"),
 	}
-	numeric := strings.SplitN(appVersion, "-", 2)[0]
+	numeric := strings.TrimPrefix(strings.SplitN(appVersion, "-", 2)[0], "v")
 	for name, path := range files {
 		data, err := os.ReadFile(path)
 		if err != nil {

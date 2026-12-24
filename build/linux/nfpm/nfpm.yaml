@@ -6,7 +6,7 @@
 name: "frequency-browser"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.1-alpha"
+version: "v0.1.0-alpha"
 section: "default"
 priority: "extra"
 maintainer: "GrayNerd <the.other.ken@gmail.com>"
@@ -52,7 +52,7 @@ archlinux:
 
 # nfpm only appends the prerelease to Arch's pkgver when an epoch is present
 # (arch/arch.go builds "epoch:version-prerelease-rel" only inside `if Epoch`),
-# so a bare 0.1.1-alpha would ship as pkgver 0.1.1 and look like the final
+# so a bare v0.1.0-alpha would ship as pkgver 0.1.0 and look like the final
 # release. Epoch 0 is the normal explicit form that triggers that path. It is a
 # top-level nfpm field, not an archlinux one.
 epoch: "0"

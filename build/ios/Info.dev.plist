@@ -13,9 +13,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.1-alpha-dev</string>
+    <string>v0.1.0-alpha-dev</string>
     <key>CFBundleVersion</key>
-    <string>0.1.1-alpha</string>
+    <string>v0.1.0-alpha</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>MinimumOSVersion</key>
@@ -51,7 +51,7 @@
     <true/>
     
     <key>NSHumanReadableCopyright</key>
-    <string>(c) 2025-2026, GrayNerd</string>
+    <string>(c) 2025-2026, Kenneth W. Boyd</string>
     
     
     <key>CFBundleGetInfoString</key>

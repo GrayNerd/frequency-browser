@@ -11,12 +11,12 @@ import (
 // appVersion is shown in the About window. It mirrors `info.version` in
 // build/config.yml; the build assets do not inject it into the binary, so it is
 // declared once here rather than read from a file at run time.
-const appVersion = "0.1.1-alpha"
+const appVersion = "v0.1.0-alpha"
 
 // appCopyright is the copyright line printed above the licence text. It mirrors
 // `info.copyright` in build/config.yml, and about_test.go fails if the two drift
 // apart.
-const appCopyright = "(c) 2025-2026, GrayNerd"
+const appCopyright = "(c) 2025-2026, Kenneth W. Boyd"
 
 // appHomepage is the project's repository. The About window shows it so a reader
 // of an installed copy can find the source, the issues and the manual.

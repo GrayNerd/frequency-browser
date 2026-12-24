@@ -14,10 +14,10 @@
     !define INFO_PRODUCTNAME "Frequency Browser"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.1.1.0"
+    !define INFO_PRODUCTVERSION "0.1.0.0"
 !endif
 !ifndef INFO_COPYRIGHT
-    !define INFO_COPYRIGHT "(c) 2025-2026, GrayNerd"
+    !define INFO_COPYRIGHT "(c) 2025-2026, Kenneth W. Boyd"
 !endif
 !ifndef PRODUCT_EXECUTABLE
     !define PRODUCT_EXECUTABLE "${INFO_PROJECTNAME}.exe"
