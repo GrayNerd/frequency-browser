@@ -1,7 +1,7 @@
 {
-  "name": "frontend",
+  "name": "frequency-browser-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.1-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,8 @@
   },
   "dependencies": {
     "@wailsio/runtime": "^3.1.0",
-    "tabulator-tables": "^5.5.0"
-  }
+    "tabulator-tables": "^6.7.1"
+  },
+  "description": "Frequency Browser: browse shortwave schedules and tune a hamlib-controlled radio",
+  "license": "MIT"
 }

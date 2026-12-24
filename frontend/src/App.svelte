@@ -1,7 +1,7 @@
 <script>
   import { onMount, tick } from "svelte";
   import { Events } from "@wailsio/runtime";
-  import { MoveRowsModule, TabulatorFull as Tabulator } from "tabulator-tables";
+  import { TabulatorFull as Tabulator } from "tabulator-tables";
   import "tabulator-tables/dist/css/tabulator.min.css";
   import {
     ImportEiBi,
@@ -725,7 +725,6 @@
       // Let the user drag column headers to reorder them; the new order is
       // saved and restored across sessions.
       movableColumns: true,
-      modules: [MoveRowsModule],
       height: "100%",
       // Applied on every row render, so the pinned-row highlight survives the
       // full row rebuild that setData() performs when filters are re-applied.
