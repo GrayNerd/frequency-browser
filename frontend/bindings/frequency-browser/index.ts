@@ -11,6 +11,7 @@ export type {
     DaemonStatus,
     FrequencyRange,
     ImportDates,
+    LicenceInfo,
     RigModel,
     SerialPort,
     Settings,

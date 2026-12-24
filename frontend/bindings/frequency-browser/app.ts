@@ -33,6 +33,15 @@ export function GetFrequencyRange(): $CancellablePromise<$models.FrequencyRange>
     return $Call.ByID(605879212);
 }
 
+/**
+ * GetLicenceInfo returns the copyright and licence details for the About window.
+ * The licence text is the embedded LICENSE file, so the MIT permission notice
+ * travels with the binary as the licence requires.
+ */
+export function GetLicenceInfo(): $CancellablePromise<$models.LicenceInfo> {
+    return $Call.ByID(1817769558);
+}
+
 export function GetMode(): $CancellablePromise<string> {
     return $Call.ByID(1160824648);
 }
@@ -145,6 +154,16 @@ export function LoadHfccList(): $CancellablePromise<$models.CSVRow[] | null> {
  */
 export function LoadImportDates(): $CancellablePromise<$models.ImportDates> {
     return $Call.ByID(3129829533);
+}
+
+/**
+ * OpenProjectHomepage opens the project's repository in the user's web browser.
+ * The About window calls this instead of the URL being a plain link, because a
+ * link would otherwise navigate the webview away from the application with no
+ * way back.
+ */
+export function OpenProjectHomepage(): $CancellablePromise<void> {
+    return $Call.ByID(3591074262);
 }
 
 /**

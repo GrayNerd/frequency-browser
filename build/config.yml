@@ -6,12 +6,12 @@ version: '3'
 # This information is used to generate the build assets.
 info:
   productName: "Frequency Browser" # The name of the application
-  productIdentifier: "com.otherken.frequency-browser" # The unique product identifier
+  productIdentifier: "com.graynerd.frequency-browser" # The unique product identifier
   description: "Browse shortwave broadcast schedules and tune a rigctld-controlled radio"
-  copyright: "(c) 2025, ken"
-  author: "ken <the.other.ken@gmail.com>"
+  copyright: "(c) 2025-2026, GrayNerd"
+  author: "GrayNerd <the.other.ken@gmail.com>"
   comments: "Comments"
-  version: "0.0.1" # The application version
+  version: "0.1.1-alpha" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

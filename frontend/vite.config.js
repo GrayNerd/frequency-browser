@@ -15,11 +15,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // index.html is the main window; settings.html is the Settings window;
-      // import.html is the Import window.
+      // import.html is the Import window; about.html is the About window.
       input: {
         main: 'index.html',
         settings: 'settings.html',
         import: 'import.html',
+        about: 'about.html',
       },
     },
   },

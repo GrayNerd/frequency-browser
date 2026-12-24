@@ -6,13 +6,13 @@
 name: "frequency-browser"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.1.1-alpha"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "Frequency Browser"
-vendor: "ken"
-homepage: "https://wails.io"
+maintainer: "GrayNerd <the.other.ken@gmail.com>"
+description: "Frequency Browser - browse shortwave broadcast schedules and tune a hamlib-controlled radio"
+vendor: "GrayNerd"
+homepage: "https://github.com/GrayNerd/frequency-browser"
 license: "MIT"
 release: "1"
 
@@ -42,6 +42,20 @@ overrides:
     depends:
       - gtk4
       - webkitgtk-6.0
+
+# Arch-specific metadata. .PKGINFO's packager comes from here; the top-level
+# maintainer only feeds the deb and rpm fields, so leaving this out produces
+# "Unknown Packager" in the Arch package.
+archlinux:
+  pkgbase: frequency-browser
+  packager: "GrayNerd <the.other.ken@gmail.com>"
+
+# nfpm only appends the prerelease to Arch's pkgver when an epoch is present
+# (arch/arch.go builds "epoch:version-prerelease-rel" only inside `if Epoch`),
+# so a bare 0.1.1-alpha would ship as pkgver 0.1.1 and look like the final
+# release. Epoch 0 is the normal explicit form that triggers that path. It is a
+# top-level nfpm field, not an archlinux one.
+epoch: "0"
 
 # scripts section to ensure desktop database is updated after install
 scripts:

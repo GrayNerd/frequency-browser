@@ -218,7 +218,7 @@ func main() {
 			openSettings()
 		})
 	appMenu.Add("About").OnClick(func(*application.Context) {
-		app.Menu.ShowAbout()
+		openAboutWindow()
 	})
 	app.Menu.Set(appMenu)
 

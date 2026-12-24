@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>About</title>
+    <script>
+      (function () {
+        var theme = "blue";
+        try { theme = localStorage.getItem("frequency-browser-theme") || "blue"; } catch (e) {}
+        var root = document.documentElement;
+        root.classList.toggle("theme-light", theme === "light");
+        root.classList.toggle("theme-dark", theme === "dark");
+        root.style.colorScheme = theme === "light" ? "light" : "dark";
+      })();
+    </script>
+    <link href="/src/about.css" rel="stylesheet"/>
+</head>
+<body>
+<main class="about-window">
+    <header class="about-header">
+        <h1 id="about-name">Frequency Browser</h1>
+        <p class="about-meta">
+            <span id="about-description"></span>
+            <span class="about-version" id="about-version"></span>
+        </p>
+        <p class="about-copyright" id="about-copyright"></p>
+        <!-- A button, not an anchor: the click is handed to the system browser
+             so it does not navigate this window away from the application. -->
+        <p class="about-homepage" hidden id="about-homepage-row">
+            <button class="homepage-link" id="about-homepage" type="button"></button>
+        </p>
+    </header>
+
+    <p class="message" hidden id="about-error"></p>
+
+    <section class="about-section">
+        <h2 id="about-licence-name">MIT License</h2>
+        <!-- pre-wrap keeps the licence's own line breaks and paragraphing. -->
+        <pre aria-label="MIT License text" class="licence-text" id="about-licence-text"></pre>
+    </section>
+
+    <section class="about-section">
+        <h2>Third-party software and data</h2>
+        <p class="about-hint">These keep their own licences, which still apply.</p>
+        <ul class="credits" id="about-credits"></ul>
+    </section>
+</main>
+<script src="./src/about.js" type="module"></script>
+</body>
+</html>

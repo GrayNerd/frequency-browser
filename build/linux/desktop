@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Frequency Browser
+Comment=Browse shortwave broadcast schedules and tune a rigctld-controlled radio
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/frequency-browser %u
+Terminal=false
+Type=Application
+Icon=frequency-browser
+Categories=Utility;
+StartupWMClass=frequency-browser
+
+ 

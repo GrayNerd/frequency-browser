@@ -60,6 +60,22 @@ export interface FrequencyRange {
 export type ImportDates = { [_ in string]?: string } | null;
 
 /**
+ * LicenceInfo is everything the About window displays: what the application is,
+ * which version, who holds the copyright, where its source lives, the full
+ * licence text and the third-party credits.
+ */
+export interface LicenceInfo {
+    "name": string;
+    "version": string;
+    "description": string;
+    "copyright": string;
+    "homepage": string;
+    "licenseName": string;
+    "licenseText": string;
+    "credits": string[] | null;
+}
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).
