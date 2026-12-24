@@ -1,15 +1,15 @@
 {
 	"fixed": {
-		"file_version": "0.1.0.0",
-		"product_version": "0.1.0.0"
+		"file_version": "0.1.1.0",
+		"product_version": "0.1.1.0"
 	},
 	"info": {
 		"0409": {
-			"FileVersion": "0.1.0.0",
-			"ProductVersion": "0.1.0.0",
+			"FileVersion": "0.1.1.0",
+			"ProductVersion": "0.1.1.0",
 			"CompanyName": "GrayNerd",
 			"FileDescription": "Browse shortwave broadcast schedules and tune a rigctld-controlled radio",
-			"LegalCopyright": "(c) 2025-2026, Kenneth W. Boyd",
+			"LegalCopyright": "(c) 2025-2026, GrayNerd",
 			"ProductName": "Frequency Browser",
 			"Comments": "Comments"
 		}

@@ -8,10 +8,10 @@ info:
   productName: "Frequency Browser" # The name of the application
   productIdentifier: "com.graynerd.frequency-browser" # The unique product identifier
   description: "Browse shortwave broadcast schedules and tune a rigctld-controlled radio"
-  copyright: "(c) 2025-2026, Kenneth W. Boyd"
+  copyright: "(c) 2025-2026, GrayNerd"
   author: "GrayNerd <the.other.ken@gmail.com>"
   comments: "Comments"
-  version: "v0.1.0-alpha" # The application version
+  version: "0.1.1-alpha" # The application version
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"

@@ -6,7 +6,7 @@
 name: "frequency-browser"
 arch: ${GOARCH}
 platform: "linux"
-version: "v0.1.0-alpha"
+version: "0.1.1-alpha"
 section: "default"
 priority: "extra"
 maintainer: "GrayNerd <the.other.ken@gmail.com>"

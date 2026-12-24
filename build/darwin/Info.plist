@@ -10,11 +10,11 @@
         <key>CFBundleIdentifier</key>
             <string>com.graynerd.frequency-browser</string>
         <key>CFBundleVersion</key>
-            <string>v0.1.0-alpha</string>
+            <string>0.1.1-alpha</string>
         <key>CFBundleGetInfoString</key>
             <string>Comments</string>
         <key>CFBundleShortVersionString</key>
-            <string>v0.1.0-alpha</string>
+            <string>0.1.1-alpha</string>
         <key>CFBundleIconFile</key>
             <string>icons</string>
         <key>LSMinimumSystemVersion</key>
@@ -22,6 +22,6 @@
         <key>NSHighResolutionCapable</key>
             <string>true</string>
         <key>NSHumanReadableCopyright</key>
-            <string>(c) 2025-2026, Kenneth W. Boyd</string>
+            <string>(c) 2025-2026, GrayNerd</string>
     </dict>
 </plist>
